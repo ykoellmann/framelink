@@ -22,6 +22,7 @@ Users must enable "Öffentliche Website" (Public Website) in the album's People 
 and share the www.icloud.com link, NOT the regular share/invitation link.
 """
 from __future__ import annotations
+import json
 import re
 import httpx
 
@@ -33,6 +34,10 @@ import httpx
 _URL_RE = re.compile(
     r"(?:www\.)?icloud\.com/(?:photos|sharedalbum)/(?:[^#]*#)?([A-Za-z0-9_-]{10,})"
 )
+
+# Current links ("Link zum Album kopieren" on recent iOS): photos.icloud.com/shared/album/<token>.
+# These tokens start with "0", legacy public-website tokens with A or B. Read anonymously via CloudKit.
+_NEW_URL_RE = re.compile(r"photos\.icloud\.com/shared/album/(0[A-Za-z0-9_-]{10,})")
 
 # share.icloud.com links are invitation links that require Apple ID login.
 _INVITE_URL_RE = re.compile(r"share\.icloud\.com")
@@ -47,10 +52,17 @@ def extract_token(url: str) -> str | None:
     Only matches www.icloud.com public-website links. Returns None for
     share.icloud.com invitation links so callers can give a clear error.
     """
+    m = _NEW_URL_RE.search(url)
+    if m:
+        return m.group(1)
     if _INVITE_URL_RE.search(url):
         return None
     m = _URL_RE.search(url)
     return m.group(1) if m else None
+
+
+def is_cloudkit_token(token: str) -> bool:
+    return token.startswith("0")
 
 
 def is_invite_url(url: str) -> bool:
@@ -81,6 +93,8 @@ async def fetch_album_metadata(token: str) -> dict:
         httpx.HTTPStatusError on non-2xx/non-330 responses
         ValueError if the 330 redirect response is malformed
     """
+    if is_cloudkit_token(token):
+        return await _fetch_cloudkit_metadata(token)
     cluster_id = _cluster(token)
     base = f"https://p{cluster_id}-sharedstreams.icloud.com/{token}/sharedstreams"
 
@@ -165,3 +179,64 @@ async def fetch_asset_urls(token: str, photo_guids: list[str]) -> dict[str, str]
         if url_info:
             result[guid] = url_info
     return result
+
+
+# ---------------------------------------------------------------------------
+# Current-style links (CloudKit, readable without Apple ID)
+# ---------------------------------------------------------------------------
+
+_CK = "https://ckdatabasews.icloud.com/database/1/com.apple.photos.cloud/production"
+_CK_HEADERS = {"Content-Type": "text/plain;charset=UTF-8"}
+_CK_PAGE = 200
+_CK_MAX_PAGES = 100  # shortcut: counts at most ~10k photos, raise if an album gets bigger
+
+
+async def _fetch_cloudkit_metadata(token: str) -> dict:
+    """Album name, owner and photo count of a current-style link.
+
+    Two steps, like the iCloud web page: resolve the link (gives a short-lived access token and the
+    database host), then page through the album's asset records to count them.
+    """
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.post(
+            f"{_CK}/public/records/resolve?remapEnums=true",
+            content=json.dumps({"shortGUIDs": [{"value": token}]}),
+            headers=_CK_HEADERS,
+        )
+        resp.raise_for_status()
+        res = resp.json()["results"][0]
+        access = res.get("anonymousPublicAccess")
+        if not access or res.get("requireAppleLogin"):
+            raise ValueError(f"album is not publicly readable: {res.get('reason') or res.get('serverErrorCode') or 'no public access'}")
+
+        url = f"{access['databasePartition']}/database/1/com.apple.photos.cloud/production/shared/records/query"
+        params = {"remapEnums": "true", "sharing_url_key": token, "publicAccessAuthToken": access["token"]}
+        count, marker = 0, None
+        for _ in range(_CK_MAX_PAGES):
+            body = {
+                "query": {
+                    "recordType": "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted",
+                    "filterBy": [{"fieldName": "direction", "comparator": "EQUALS",
+                                  "fieldValue": {"value": "DESCENDING", "type": "STRING"}}],
+                },
+                "zoneID": res["zoneID"],
+                "resultsLimit": _CK_PAGE,
+            }
+            if marker:
+                body["continuationMarker"] = marker
+            page = await client.post(url, params=params, content=json.dumps(body), headers=_CK_HEADERS)
+            page.raise_for_status()
+            data = page.json()
+            count += sum(1 for r in data.get("records", []) if r.get("recordType") == "CPLAsset")
+            marker = data.get("continuationMarker")
+            if not marker:
+                break
+
+    owner = (res.get("ownerIdentity") or {}).get("nameComponents") or {}
+    title = ((res.get("share") or {}).get("fields") or {}).get("cloudkit.title", {}).get("value")
+    return {
+        "album_name": title or None,
+        "owner_first": owner.get("givenName"),
+        "owner_last": owner.get("familyName"),
+        "photo_count": count,
+    }

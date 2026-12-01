@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 
 import httpx
 
+from . import cloudkit
+
 log = logging.getLogger(__name__)
 
 _B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -147,6 +149,8 @@ def fetch_album_photos(
     Return metadata for all photos in one iCloud shared album.
     Does NOT download images — only fetches the webstream metadata.
     """
+    if cloudkit.is_cloudkit_token(token):
+        return _fetch_cloudkit_photos(token, album_name, owner_first, owner_last)
     base = _base_url(token)
     with httpx.Client(timeout=20, follow_redirects=False) as client:
         data = _post(client, f"{base}/webstream", {"streamCtag": None})
@@ -211,6 +215,8 @@ def resolve_download_urls(token: str, photos: list[PhotoMeta]) -> dict[str, str]
     """
     if not photos:
         return {}
+    if cloudkit.is_cloudkit_token(token):
+        return _cloudkit_urls(token, {p.guid for p in photos})
 
     guids = [p.guid for p in photos]
     # Build checksum → guid mapping for the lookup
@@ -251,3 +257,53 @@ def _build_url(item: dict) -> str | None:
 def _chunks(lst: list, n: int):
     for i in range(0, len(lst), n):
         yield lst[i : i + n]
+
+
+# ---------------------------------------------------------------------------
+# Current-style links (photos.icloud.com/shared/album/<token>), see cloudkit.py
+# ---------------------------------------------------------------------------
+
+def _fetch_cloudkit_photos(
+    token: str,
+    album_name: str | None,
+    owner_first: str | None,
+    owner_last: str | None,
+) -> list[PhotoMeta]:
+    res, items = cloudkit.fetch_album(token)
+    owner = (res.get("ownerIdentity") or {}).get("nameComponents") or {}
+    title = ((res.get("share") or {}).get("fields") or {}).get("cloudkit.title", {}).get("value")
+
+    photos: list[PhotoMeta] = []
+    for guid, master, asset in items:
+        item_type = cloudkit.value(master, "itemType") or ""
+        if (cloudkit.value(asset, "duration") or 0) > 0 or "movie" in item_type or "mpeg-4" in item_type:
+            continue  # only still images
+        width = cloudkit.value(master, "resJPEGMedWidth") or 0
+        height = cloudkit.value(master, "resJPEGMedHeight") or 0
+        if not width or not height or not cloudkit.download_url(master):
+            continue
+        date_ms = cloudkit.value(asset, "assetDate")
+        loc = cloudkit.location(asset)
+        photos.append(
+            PhotoMeta(
+                guid=guid,
+                token=token,
+                album_name=album_name or title,
+                owner_first=owner_first or owner.get("givenName"),
+                owner_last=owner_last or owner.get("familyName"),
+                width=int(width),
+                height=int(height),
+                captured_at=datetime.fromtimestamp(date_ms / 1000, tz=timezone.utc) if date_ms else None,
+                lat=loc[0] if loc else None,
+                lon=loc[1] if loc else None,
+            )
+        )
+    log.info("Album %s: %d photo(s) fetched", token[:8], len(photos))
+    return photos
+
+
+def _cloudkit_urls(token: str, guids: set[str]) -> dict[str, str]:
+    """Fresh download URLs for the wanted photos; they are short-lived, so they are fetched right before use."""
+    _, items = cloudkit.fetch_album(token)
+    urls = {g: cloudkit.download_url(master) for g, master, _ in items if g in guids}
+    return {g: u for g, u in urls.items() if u}
