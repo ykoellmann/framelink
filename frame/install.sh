@@ -148,7 +148,8 @@ fi
 # ── Directories ───────────────────────────────────────────────────────────────
 info "Creating directories…"
 mkdir -p "$INSTALL_DIR" "$CONFIG_DIR" "$DATA_DIR"
-chown "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
+# The parent folder holds more than the cache (calendar, place-name cache), all written by the service user.
+chown "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR" "$(dirname "$DATA_DIR")"
 chmod 750 "$DATA_DIR"
 
 # ── Python venv + package ─────────────────────────────────────────────────────

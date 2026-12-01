@@ -15,7 +15,8 @@ from ..config import config
 
 log = logging.getLogger(__name__)
 
-_CACHE_FILE = Path("/var/lib/framelink/geocache.json")
+# v2: place names are "City, Country" in the configured language (v1 held "City, CC" codes)
+_CACHE_FILE = Path("/var/lib/framelink/geocache-v2.json")
 _NOMINATIM_URL = "https://nominatim.openstreetmap.org/reverse"
 _ROUND = 2          # round coords to ~1km grid for cache hits
 _LAST_REQUEST: list[float] = [0.0]  # module-level rate-limit state
@@ -72,7 +73,8 @@ def reverse_geocode(lat: float, lon: float) -> str | None:
     try:
         resp = httpx.get(
             _NOMINATIM_URL,
-            params={"lat": lat, "lon": lon, "format": "json", "zoom": 10},
+            params={"lat": lat, "lon": lon, "format": "json", "zoom": 10,
+                    "accept-language": config.geocoding.language},
             headers={"User-Agent": config.geocoding.user_agent},
             timeout=5,
         )
@@ -92,7 +94,7 @@ def reverse_geocode(lat: float, lon: float) -> str | None:
         or address.get("county")
         or ""
     )
-    country = address.get("country_code", "").upper()
+    country = address.get("country") or address.get("country_code", "").upper()
     place = ", ".join(filter(None, [city, country])) or data.get("display_name", "")
 
     _CACHE[key] = place
