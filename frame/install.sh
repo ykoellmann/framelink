@@ -13,6 +13,11 @@
 #   sudo bash frame/install.sh --no-systemd    # do not touch systemd (container tests)
 #   sudo bash frame/install.sh --dev           # install into the clone's own folder (no /opt)
 #
+# One command, ready to use (all optional):
+#   curl -fsSL …/install.sh | sudo FRAMELINK_REGISTRY_URL=https://… FRAMELINK_API_KEY=… TS_AUTHKEY=tskey-auth-… bash
+#   URL + key  → written into a fresh config, services are enabled and started
+#   TS_AUTHKEY → installs Tailscale and joins your tailnet with Tailscale SSH (use a one-off key)
+#
 # Environment: FRAMELINK_VERSION (default "latest"), FRAMELINK_RELEASE_BASE (default the
 # GitHub releases URL; a file:// URL works for offline tests).
 
@@ -113,7 +118,7 @@ PKGS=(
   libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev
   # Image processing
   libjpeg-dev libpng-dev
-  # mDNS (bilderrahmen.local)
+  # mDNS (frame.local)
   avahi-daemon
   # Network
   curl
@@ -171,6 +176,15 @@ if [[ ! -f "$CONFIG_FILE" ]]; then
 else
   info "Config already exists at $CONFIG_FILE — not overwriting"
 fi
+# Fill in the placeholders only: values already in the config are never overwritten.
+for pair in "url|https://<your-registry-host>|${FRAMELINK_REGISTRY_URL:-}" "key|changeme|${FRAMELINK_API_KEY:-}"; do
+  IFS='|' read -r _ placeholder value <<< "$pair"
+  [[ -n "$value" ]] || continue
+  [[ "$value" =~ ^[A-Za-z0-9._~:/+=-]+$ ]] || die "Unsupported character in registry URL or API key; edit $CONFIG_FILE by hand"
+  sed -i "s|\"$placeholder\"|\"$value\"|" "$CONFIG_FILE"
+done
+CONFIGURED=0
+grep -qE '"(https://<your-registry-host>|changeme)"' "$CONFIG_FILE" || CONFIGURED=1
 # The web UI runs as $SERVICE_USER and saves settings here, so the group needs write access.
 # Applied on every run so existing installs (which had 640) are fixed too.
 chmod 660 "$CONFIG_FILE"
@@ -212,12 +226,12 @@ success "systemd units installed"
 # ── avahi hostname ────────────────────────────────────────────────────────────
 HOSTNAME_FILE="/etc/hostname"
 CURRENT_HOST=$(cat "$HOSTNAME_FILE" 2>/dev/null || echo "")
-if [[ "$CURRENT_HOST" != "bilderrahmen" ]]; then
-  info "Setting hostname to 'bilderrahmen' (→ bilderrahmen.local on mDNS)…"
-  echo "bilderrahmen" > "$HOSTNAME_FILE"
-  hostnamectl set-hostname bilderrahmen 2>/dev/null || true
+if [[ "$CURRENT_HOST" != "frame" ]]; then
+  info "Setting hostname to 'frame' (→ frame.local on mDNS)…"
+  echo "frame" > "$HOSTNAME_FILE"
+  hostnamectl set-hostname frame 2>/dev/null || true
   # Update /etc/hosts
-  sed -i "s/127\.0\.1\.1.*/127.0.1.1\tbilderrahmen/" /etc/hosts 2>/dev/null || true
+  sed -i "s/127\.0\.1\.1.*/127.0.1.1\tframe/" /etc/hosts 2>/dev/null || true
 fi
 sctl enable --now avahi-daemon 2>/dev/null || true
 
@@ -265,6 +279,24 @@ EOF
   info "Update later with: sudo framelink-update"
 fi
 
+# ── Start services (API key passed and config complete) ───────────────────────
+SERVICES=(framelink-display framelink-webui framelink-sync.timer framelink-calendar.timer)
+STARTED=0
+if [[ $CONFIGURED -eq 1 && -n "${FRAMELINK_API_KEY:-}" ]]; then
+  sctl enable --now "${SERVICES[@]}"
+  STARTED=1
+fi
+
+# ── Tailscale (remote SSH and web UI) ─────────────────────────────────────────
+if [[ -n "${TS_AUTHKEY:-}" && $OPT_NO_SYSTEMD -eq 0 ]]; then
+  if ! command -v tailscale &>/dev/null; then
+    info "Installing Tailscale…"
+    curl -fsSL https://tailscale.com/install.sh | sh </dev/null
+  fi
+  tailscale up --auth-key="$TS_AUTHKEY" --ssh --hostname=frame
+  success "Tailscale connected. Disable key expiry for 'frame' in the admin console, or it drops out after a while."
+fi
+
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo
 if [[ $UPDATING -eq 1 ]]; then
@@ -277,14 +309,15 @@ if [[ $UPDATING -eq 1 ]]; then
 else
   success "Installation complete."
   echo
-  echo "  Next steps:"
-  echo "  1. Edit config:   sudo nano $CONFIG_FILE"
-  echo "  2. Start services:"
-  echo "     sudo systemctl enable --now framelink-display framelink-webui framelink-sync.timer framelink-calendar.timer"
-  echo "  3. Check logs:    journalctl -u framelink-display -f"
-  echo "  4. Web UI:        http://bilderrahmen.local:5000"
+  if [[ $STARTED -eq 0 ]]; then
+    echo "  Next steps:"
+    echo "  - Edit config:    sudo nano $CONFIG_FILE"
+    echo "  - Start services: sudo systemctl enable --now ${SERVICES[*]}"
+  fi
+  echo "  Check logs: journalctl -u framelink-display -f"
+  echo "  Web UI:     http://frame.local:5000"
 fi
 echo
-if [[ "$CURRENT_HOST" != "bilderrahmen" ]]; then
+if [[ "$CURRENT_HOST" != "frame" ]]; then
   warn "Hostname changed — reboot recommended: sudo reboot"
 fi

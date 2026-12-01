@@ -96,6 +96,7 @@ On the Pi Zero 2W, one command installs the latest release (user, Python environ
 curl -fsSL https://github.com/ykoellmann/framelink/releases/latest/download/install.sh | sudo bash
 ```
 
+- Ready in one command: `… | sudo FRAMELINK_REGISTRY_URL=https://<your-registry-host> FRAMELINK_API_KEY=<key> TS_AUTHKEY=<tailscale-key> bash`. URL and key fill a fresh config and start the services; `TS_AUTHKEY` (optional, one-off key) installs Tailscale with Tailscale SSH. Afterwards disable key expiry for the device in the Tailscale admin console.
 - Prefer to read the script first? `curl -fsSLO https://github.com/ykoellmann/framelink/releases/latest/download/install.sh`, look at it, then `sudo bash install.sh`.
 - A specific version: `curl -fsSL …/install.sh | sudo FRAMELINK_VERSION=v1.2.3 bash`.
 - Update later: `sudo framelink-update` (or `sudo framelink-update v1.2.3`). The config is kept, running services restart.
