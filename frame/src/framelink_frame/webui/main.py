@@ -1,6 +1,6 @@
 """
 Framelink config web UI — mobile-optimized Flask PWA, LAN-only.
-Access: http://bilderrahmen.local:5000
+Access: http://frame.local:5000
 
 Writes config.yaml for persistent settings changes.
 Sends IPC commands to the display service via /tmp/frame-cmd.
