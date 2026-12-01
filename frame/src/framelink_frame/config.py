@@ -95,6 +95,7 @@ class SyncConfig(BaseModel):
 class GeocodingConfig(BaseModel):
     enabled: bool = True
     user_agent: str = "framelink/0.1"
+    language: str = "de"   # language of place names, e.g. "Rom, Italien"
 
 
 class CalendarConfig(BaseModel):

@@ -52,6 +52,7 @@ sync:
 geocoding:
   enabled: true
   user_agent: "framelink/0.1"
+  language: de          # language of place names, e.g. "Rom, Italien" (en: "Rome, Italy")
 
 calendar:
   enabled: false        # true = calendar sidebar next to the photo (25 % of the screen)
