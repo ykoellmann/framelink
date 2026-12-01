@@ -62,7 +62,7 @@ def _build_text(photo: PhotoMeta) -> str:
     if fields_cfg.album_name and photo.album_name:
         parts.append(photo.album_name)
     if fields_cfg.owner and (photo.owner_first or photo.owner_last):
-        parts.append(photo.display_owner)
+        parts.append(photo.owner_first or photo.owner_last)
     if fields_cfg.date and photo.captured_at:
         parts.append(_format_date(photo.captured_at))
     if fields_cfg.location:
