@@ -2,16 +2,18 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import Depends, FastAPI
+from fastapi.responses import FileResponse
 
 from .auth import require_api_key
 from .config import settings
 from .database import Base, engine
 from .jobs import refresh_all_albums, refresh_all_calendars
-from .routers import albums, calendar
+from .routers import albums, calendar, frames
 
 log = logging.getLogger(__name__)
 
@@ -62,6 +64,19 @@ app = FastAPI(
 
 app.include_router(albums.router)
 app.include_router(calendar.router)
+app.include_router(frames.router)
+
+ADMIN_PAGE = Path(__file__).parent / "static" / "admin.html"
+
+
+@app.get("/admin", include_in_schema=False)
+async def admin_page() -> FileResponse:
+    """Static page without any data: it calls the API with the key the user types in."""
+    return FileResponse(ADMIN_PAGE, headers={
+        "Content-Security-Policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                                   "frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        "Cache-Control": "no-cache",
+    })
 
 
 @app.get("/health", tags=["meta"])
