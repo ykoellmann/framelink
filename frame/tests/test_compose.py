@@ -1,14 +1,14 @@
 import json
 from datetime import date
-from pathlib import Path
 
 import pytest
 from PIL import Image, ImageChops
 
 from framelink_frame.config import CalendarConfig
 from framelink_frame.display import compose
+from framelink_frame.tools import bench
 
-FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "calendar_mockup.json").read_text(encoding="utf-8"))
+FIXTURE = json.loads(bench.FIXTURE.read_text(encoding="utf-8"))
 TODAY = date.fromisoformat(FIXTURE["today"])
 PANE = (1440, 1080)
 

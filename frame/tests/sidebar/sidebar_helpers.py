@@ -1,8 +1,7 @@
 import json
 from datetime import date, timedelta
-from pathlib import Path
 
-FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "calendar_mockup.json"
+from framelink_frame.tools.bench import FIXTURE
 
 
 def mockup() -> dict:
