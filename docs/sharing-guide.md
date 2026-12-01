@@ -2,18 +2,25 @@
 
 This guide explains how to add your iCloud albums to the photo frame.
 
-> **Important:** Framelink uses iCloud **Shared Albums** with the **Public Website** option enabled. This is different from the standard sharing invitation link.
+> **Important:** Framelink needs a link to an iCloud **Shared Album** that anyone with the link can open without an Apple ID. This is different from the standard sharing invitation link.
 >
 > | Link type | URL format | Compatible? |
 > |---|---|---|
-> | Public Website | `www.icloud.com/photos/#A…` or `#B…` | **Yes** |
+> | Link to the album, access "Anyone with the link" (current iOS / iCloud.com) | `photos.icloud.com/shared/album/0…` | **Yes** |
+> | Public Website (older iOS) | `www.icloud.com/sharedalbum/#B…` or `www.icloud.com/photos/#A…` | **Yes** |
 > | Invitation link (Share button) | `share.icloud.com/photos/…` | No — requires Apple ID login |
+>
+> Anyone with the link can **view and join** the album (and add photos), so treat it like a password.
 
 ---
 
 ## iOS
 
-### Step 1 — Enable Public Website on your album
+### Step 1 — Get the album link
+
+**Current iOS:** open the shared album → **People** icon → set **Who has access?** to **Anyone with the link** → **Copy link to album**. The link looks like `https://photos.icloud.com/shared/album/0…`. Skip to Step 2.
+
+**Older iOS (Public Website):**
 
 1. Open the **Photos** app
 2. Go to **Albums** → tap your Shared Album

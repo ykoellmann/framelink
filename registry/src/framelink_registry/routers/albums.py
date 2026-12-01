@@ -31,16 +31,17 @@ async def add_album(body: AlbumCreate, db: AsyncSession = Depends(get_db)) -> Al
                     "This looks like an invitation link (share.icloud.com). "
                     "Framelink requires the public-website link instead: "
                     "open the album in iOS Photos → Personen → "
-                    "'Öffentliche Website' einschalten → diesen Link verwenden. "
-                    "The public link starts with https://www.icloud.com/photos/#A… or #B…"
+                    "'Jede:r mit dem Link' / 'Öffentliche Website' → 'Link zum Album kopieren'. "
+                    "It starts with https://photos.icloud.com/shared/album/… "
+                    "or https://www.icloud.com/sharedalbum/#B…"
                 ),
             )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 "Could not extract album token from URL. "
-                "Expected a public-website iCloud shared-album link "
-                "(https://www.icloud.com/photos/#TOKEN)."
+                "Expected a public iCloud shared-album link "
+                "(https://photos.icloud.com/shared/album/TOKEN or https://www.icloud.com/sharedalbum/#TOKEN)."
             ),
         )
 
