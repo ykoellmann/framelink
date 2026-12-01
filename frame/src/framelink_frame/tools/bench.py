@@ -22,7 +22,7 @@ from framelink_frame.sidebar.layout import build_layout
 from framelink_frame.sidebar.paint import paint
 from framelink_frame.sidebar.theme import THEMES
 
-FIXTURE = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "calendar_mockup.json"
+FIXTURE = Path(__file__).resolve().parent / "calendar_mockup.json"  # liegt im Paket, damit es auch im Wheel ist
 # Seitenverhältnis, Anzahl Fotos (2 = Hochformat-Paar), Name
 FORMATS = {"4x3": (4 / 3, 1), "3x2": (3 / 2, 1), "16x9": (16 / 9, 1), "pair": (3 / 4, 2), "portrait": (3 / 4, 1), "square": (1, 1)}
 DAYS = ["2026-11-21", "2026-11-25", "2026-11-27", "2026-11-30"]
