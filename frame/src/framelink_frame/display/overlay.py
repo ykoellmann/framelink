@@ -34,7 +34,8 @@ def _pg():
 _FONT_SIZE_RATIO = 0.030
 _PAD_X = 28   # horizontal padding inside the pill
 _PAD_Y = 12   # vertical padding inside the pill
-_MARGIN_BOTTOM_RATIO = 0.045  # distance from screen bottom
+_MARGIN_BOTTOM_RATIO = 0.032  # distance of the info pill from the screen edge (35 px at 1080p)
+_CLOCK_MARGIN_RATIO = 0.045   # distance of the clock pill from the top and right edge of the photo area
 _CLOCK_FONT_RATIO = 0.038     # the clock pill is a bit larger than the info pill
 
 
@@ -139,8 +140,8 @@ def clock_text(tz: str) -> str:
 
 
 def clock_pos(box_w: int, box_h: int, screen_w: int, screen_h: int, area_w: int | None) -> tuple[int, int]:
-    """Top-left corner of the clock pill: the top right corner of the photo area, same margin as the info pill."""
-    margin = int(screen_h * _MARGIN_BOTTOM_RATIO)
+    """Top-left corner of the clock pill: the top right corner of the photo area."""
+    margin = int(screen_h * _CLOCK_MARGIN_RATIO)
     return (area_w or screen_w) - box_w - margin, margin
 
 
