@@ -36,6 +36,7 @@ class OverlayConfig(BaseModel):
     fields: OverlayFieldsConfig = Field(default_factory=OverlayFieldsConfig)
     position: Literal["bottom", "top"] = "bottom"
     opacity: float = 0.6
+    clock: bool = False   # time as a pill in the top right corner of the photo area
 
 
 class TransitionConfig(BaseModel):
