@@ -577,6 +577,14 @@ select:focus, input:focus {
           <label class="toggle"><input type="checkbox" id="fieldDate" onchange="saveOverlay()"><span class="toggle-track"></span></label>
         </div>
         <div class="row">
+          <div><div class="row-label">Ort</div></div>
+          <label class="toggle"><input type="checkbox" id="fieldLocation" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="row">
+          <div><div class="row-label">Uhr</div></div>
+          <label class="toggle"><input type="checkbox" id="overlayClock" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="row">
           <div><div class="row-label">Position</div></div>
           <select id="overlayPosition" onchange="saveOverlay()" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 10px;font-size:.9rem">
             <option value="bottom">Unten</option>
@@ -927,6 +935,8 @@ async function loadDisplayConfig() {
   document.getElementById("fieldAlbum").checked      = ov.fields.album_name;
   document.getElementById("fieldOwner").checked      = ov.fields.owner;
   document.getElementById("fieldDate").checked       = ov.fields.date;
+  document.getElementById("fieldLocation").checked   = ov.fields.location;
+  document.getElementById("overlayClock").checked    = ov.clock;
   document.getElementById("overlayPosition").value   = ov.position || "bottom";
   document.getElementById("rotInterval").value      = disp.rotation.interval_minutes;
   document.getElementById("rotOrder").value         = disp.rotation.order;
@@ -937,11 +947,12 @@ async function saveOverlay() {
   await api("/api/config/overlay", { method: "POST", body: JSON.stringify({
     enabled:  document.getElementById("overlayEnabled").checked,
     position: document.getElementById("overlayPosition").value,
+    clock:    document.getElementById("overlayClock").checked,
     fields: {
       album_name: document.getElementById("fieldAlbum").checked,
       owner:      document.getElementById("fieldOwner").checked,
       date:       document.getElementById("fieldDate").checked,
-      location:   false,
+      location:   document.getElementById("fieldLocation").checked,
     }
   })});
   toast("Gespeichert");

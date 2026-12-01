@@ -129,7 +129,9 @@ class DisplayService:
         self.slot_index = 0
         self.paused = False
         self.running = True
-        self.current_surface = None
+        self.current_surface = None    # what is on screen (base + clock pill)
+        self.base_surface = None       # the rendered slot without the clock, redrawn once a minute
+        self.clock_shown = None        # the HH:MM currently drawn
         self.cal_stamp = None          # (calendar.json mtime, date) the sidebar was last drawn for
         self.cal_entries: list = []
 
@@ -250,6 +252,19 @@ class DisplayService:
         except Exception:
             log.exception("Error rendering slot %s", slot)
             return None
+
+    def _with_clock(self, base):
+        """The slot with the clock pill drawn on a copy (the base stays clean for the next minute); the base itself if the clock is off."""
+        self.clock_shown = None
+        if not self.config.overlay.clock:
+            return base
+        area_w = None
+        if self.config.calendar.enabled:
+            from . import compose
+            area_w = round(self.screen_w * compose.PANE_FRACTION)
+        surf = base.copy()
+        self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, area_w)
+        return surf
 
     # ------------------------------------------------------------------
     # IPC
@@ -398,7 +413,8 @@ class DisplayService:
                     if slot:
                         rendered = self.render_slot(slot)
                         if rendered:
-                            self.current_surface, _ = rendered
+                            self.base_surface, _ = rendered
+                            self.current_surface = self._with_clock(self.base_surface)
                             self.transition.cut(self.screen, self.current_surface)
 
             # IPC poll
@@ -484,7 +500,8 @@ class DisplayService:
                     except OSError:
                         pass
 
-                new_surface, _ = rendered
+                base_surface, _ = rendered
+                new_surface = self._with_clock(base_surface)
 
                 # Transition
                 if self.current_surface is not None:
@@ -498,6 +515,13 @@ class DisplayService:
                     self.transition.cut(self.screen, new_surface)
 
                 self.current_surface = new_surface
+                self.base_surface = base_surface
+
+            # Clock: redraw once a minute from the clean base, without re-rendering photo or sidebar
+            if (self.config.overlay.clock and self.base_surface is not None
+                    and self.overlay.clock_text(self.config.calendar.timezone) != self.clock_shown):
+                self.current_surface = self._with_clock(self.base_surface)
+                self.transition.cut(self.screen, self.current_surface)
 
             time.sleep(0.1)
 

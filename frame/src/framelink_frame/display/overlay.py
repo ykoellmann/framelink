@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .. import config as _cfg_mod
 from ..sync.cache import load_metadata
@@ -34,6 +35,7 @@ _FONT_SIZE_RATIO = 0.030
 _PAD_X = 28   # horizontal padding inside the pill
 _PAD_Y = 12   # vertical padding inside the pill
 _MARGIN_BOTTOM_RATIO = 0.045  # distance from screen bottom
+_CLOCK_FONT_RATIO = 0.038     # the clock pill is a bit larger than the info pill
 
 
 _MONTHS_DE = [
@@ -129,3 +131,35 @@ def draw_overlay(
 
     surface.blit(pill, (box_x, box_y))
     surface.blit(text_surf, (box_x + _PAD_X, box_y + _PAD_Y))
+
+
+def clock_text(tz: str) -> str:
+    """Current time as HH:MM in the given time zone (the calendar's, so it matches the sidebar's "today")."""
+    return datetime.now(ZoneInfo(tz)).strftime("%H:%M")
+
+
+def clock_pos(box_w: int, box_h: int, screen_w: int, screen_h: int, area_w: int | None) -> tuple[int, int]:
+    """Top-left corner of the clock pill: the top right corner of the photo area, same margin as the info pill."""
+    margin = int(screen_h * _MARGIN_BOTTOM_RATIO)
+    return (area_w or screen_w) - box_w - margin, margin
+
+
+def draw_clock(surface, screen_w: int, screen_h: int, area_w: int | None = None) -> str:
+    """Draw the time as a pill in the top right corner of the photo area. Returns the text drawn."""
+    pg = _pg()
+    text = clock_text(_cfg_mod.config.calendar.timezone)
+    size = max(16, int(screen_h * _CLOCK_FONT_RATIO))
+    try:
+        font = pg.font.SysFont("dejavusans,sans-serif", size)
+    except Exception:
+        font = pg.font.Font(None, size)
+    text_surf = font.render(text, True, (255, 255, 255))
+    box_w = text_surf.get_width() + _PAD_X * 2
+    box_h = text_surf.get_height() + _PAD_Y * 2
+    x, y = clock_pos(box_w, box_h, screen_w, screen_h, area_w)
+    pill = pg.Surface((box_w, box_h), pg.SRCALPHA)
+    pg.draw.rect(pill, (15, 15, 15, int(_cfg_mod.config.overlay.opacity * 255)), (0, 0, box_w, box_h),
+                 border_radius=box_h // 2)
+    surface.blit(pill, (x, y))
+    surface.blit(text_surf, (x + _PAD_X, y + _PAD_Y))
+    return text

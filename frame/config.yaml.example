@@ -13,6 +13,7 @@ overlay:
     location: true
   position: bottom
   opacity: 0.6
+  clock: false          # true = time (HH:MM) in a pill at the top right of the photo, in calendar.timezone
 
 transition:
   style: fade        # fade | cut
