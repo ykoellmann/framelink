@@ -56,3 +56,10 @@ class CalendarSource(Base):
     last_fetched: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_ok: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class Frame(Base):
+    __tablename__ = "frames"
+
+    name: Mapped[str] = mapped_column(String, primary_key=True)  # X-Frame-Name header
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -14,6 +14,7 @@ from ..database import get_db
 from ..jobs import refresh_all_calendars, refresh_source
 from ..models import CalendarSource
 from ..schemas import CalendarSourceCreate, CalendarSourceRead, CalendarSourceUpdate
+from .frames import record_frame
 
 
 
@@ -110,7 +111,7 @@ async def refresh_all() -> dict:
     return {"updated": ok, "failed": failed}
 
 
-@router.get("/entries")
+@router.get("/entries", dependencies=[Depends(record_frame)])
 async def entries(
     from_: date = Query(alias="from"),
     to: date = Query(),

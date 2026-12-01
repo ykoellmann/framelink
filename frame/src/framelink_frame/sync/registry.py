@@ -5,12 +5,20 @@ Fetches the list of registered album tokens so the frame knows what to sync.
 from __future__ import annotations
 
 import logging
+import os
+import socket
 
 import httpx
 
 from ..config import config
 
 log = logging.getLogger(__name__)
+
+
+def _headers(api_key: str) -> dict:
+    # The frame name lets the registry show when this frame was last seen
+    name = os.environ.get("FRAMELINK_FRAME_ID") or socket.gethostname()
+    return {"X-API-Key": api_key, "X-Frame-Name": name[:64]}
 
 
 class RegistryAlbum:
@@ -40,7 +48,7 @@ def fetch_albums() -> list[RegistryAlbum]:
     try:
         resp = httpx.get(
             url,
-            headers={"X-API-Key": config.registry.api_key},
+            headers=_headers(config.registry.api_key),
             timeout=15,
         )
         resp.raise_for_status()
@@ -59,7 +67,7 @@ def fetch_albums() -> list[RegistryAlbum]:
 def _registry_get(cfg, path: str, **params) -> httpx.Response:
     resp = httpx.get(
         f"{cfg.registry.url.rstrip('/')}{path}",
-        headers={"X-API-Key": cfg.registry.api_key},
+        headers=_headers(cfg.registry.api_key),
         params=params or None,
         timeout=15,
     )

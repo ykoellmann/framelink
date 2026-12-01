@@ -75,3 +75,10 @@ class CalendarSourceRead(BaseModel):
     last_fetched: datetime | None
     last_ok: datetime | None
     last_error: str | None
+
+
+class FrameRead(BaseModel):
+    model_config = {"from_attributes": True}
+
+    name: str
+    last_seen: datetime

@@ -88,6 +88,10 @@ curl https://<your-registry-host>/health
 # {"status":"ok"}
 ```
 
+### Admin page
+
+`https://<your-registry-host>/admin` lists frames (last seen), albums and calendars and lets you add, refresh and delete them. Sign in with the API key; the browser keeps it in local storage. The page itself holds no data, but if the registry is public, consider protecting `/admin` with an extra layer (for example Cloudflare Access) and leave `/api` as it is, so frames and shortcuts keep working.
+
 ### 2. Set up the frame Pi
 
 On the Pi Zero 2W, one command installs the latest release (user, Python environment, systemd services, config template):

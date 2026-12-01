@@ -10,6 +10,7 @@ from ..database import get_db
 from ..icloud import extract_token, fetch_album_metadata, is_invite_url
 from ..models import Album
 from ..schemas import AlbumCreate, AlbumList, AlbumMetadataRefresh, AlbumRead
+from .frames import record_frame
 
 router = APIRouter(
     prefix="/api/albums",
@@ -66,7 +67,7 @@ async def add_album(body: AlbumCreate, db: AsyncSession = Depends(get_db)) -> Al
     return album
 
 
-@router.get("", response_model=AlbumList)
+@router.get("", response_model=AlbumList, dependencies=[Depends(record_frame)])
 async def list_albums(db: AsyncSession = Depends(get_db)) -> AlbumList:
     """Return all registered albums, newest first."""
     rows = (await db.scalars(select(Album).order_by(Album.added_at.desc()))).all()
