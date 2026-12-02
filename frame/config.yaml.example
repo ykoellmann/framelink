@@ -29,6 +29,7 @@ layout:
   fill_mode: blurred  # blurred | black
 
 schedule:
+  # end earlier than start (e.g. 18:00 - 02:00) runs over midnight
   active_periods:
     - start: "08:00"
       end: "22:00"

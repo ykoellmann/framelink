@@ -144,6 +144,11 @@ def render_due(force_render: bool, paused: bool, now: float, last_advance: float
     return force_render or (not paused and now - last_advance >= interval_s)
 
 
+def in_period(current: int, start: int, end: int) -> bool:
+    """Is minute-of-day `current` inside start..end (end exclusive)? start > end runs over midnight."""
+    return start <= current < end if start <= end else current >= start or current < end
+
+
 class DisplayService:
     def __init__(self) -> None:
         import pygame
@@ -295,17 +300,20 @@ class DisplayService:
             log.exception("Error rendering slot %s", slot)
             return None
 
+    def _photo_width(self) -> int | None:
+        """Width of the photo pane next to the calendar sidebar; None = the photo has the whole screen."""
+        if not self.config.calendar.enabled:
+            return None
+        from . import compose
+        return round(self.screen_w * compose.PANE_FRACTION)
+
     def _with_clock(self, base):
         """The slot with the clock pill drawn on a copy (the base stays clean for the next minute); the base itself if the clock is off."""
         self.clock_shown = None
         if not self.config.overlay.clock:
             return base
-        area_w = None
-        if self.config.calendar.enabled:
-            from . import compose
-            area_w = round(self.screen_w * compose.PANE_FRACTION)
         surf = base.copy()
-        self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, area_w)
+        self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, self._photo_width())
         return surf
 
     # ------------------------------------------------------------------
@@ -414,7 +422,7 @@ class DisplayService:
         for period in self.config.schedule.active_periods:
             sh, sm = map(int, period.start.split(":"))
             eh, em = map(int, period.end.split(":"))
-            if sh * 60 + sm <= current < eh * 60 + em:
+            if in_period(current, sh * 60 + sm, eh * 60 + em):
                 return True
         return False
 
@@ -433,7 +441,7 @@ class DisplayService:
         last_advance = 0.0
         last_cmd_poll = 0.0
         force_render = True
-        screen_is_on = True  # assume on at start
+        screen_is_on = None  # unknown at start: switch the TV to whatever the schedule says
 
         while self.running:
             now = time.monotonic()
@@ -480,12 +488,12 @@ class DisplayService:
 
             # Outside active hours → turn screen off, poll events so window stays responsive
             if not self.is_active_now():
-                if screen_is_on:
+                if screen_is_on is not False:
                     log.info("Outside active hours — screen off")
                     self.screen_off()
                     screen_is_on = False
                 # Sleep in short bursts to keep event loop alive
-                for _ in range(300):  # ~30s total
+                for _ in range(50):  # ~5 s, so the TV comes on close to the scheduled time
                     time.sleep(0.1)
                     for event in self.pg.event.get():
                         if event.type == self.pg.QUIT:
@@ -493,7 +501,7 @@ class DisplayService:
                         elif event.type == self.pg.KEYDOWN:
                             if event.key in (self.pg.K_ESCAPE, self.pg.K_q):
                                 self.running = False
-                    if not self.running:
+                    if not self.running or _CMD_FILE.exists():   # e.g. a new schedule from the web UI
                         break
                 continue
 
@@ -554,7 +562,7 @@ class DisplayService:
                     style = self.config.transition.style
                     dur = self.config.transition.duration_ms
                     if style == "fade":
-                        self.transition.fade(self.screen, self.current_surface, new_surface, dur)
+                        self.transition.fade(self.screen, self.current_surface, new_surface, dur, self._photo_width())
                     else:
                         self.transition.cut(self.screen, new_surface)
                 else:
