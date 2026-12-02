@@ -46,6 +46,7 @@ filters:
       transition_days: 5  # soft transition zone at window edges
   excluded_photos: []   # individual photo GUIDs to never show
   excluded_albums: []   # album tokens to disable entirely
+  album_shares: {}      # album token -> percent of pictures shown, e.g. {"B0abc...": 20}; set it in the web UI
 
 sync:
   auto: true

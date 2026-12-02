@@ -20,7 +20,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 from pydantic import ValidationError
 
 from .. import ipc
-from ..config import CalendarConfig, Config, ScheduleConfig, load_config, config as _startup_config
+from ..config import CalendarConfig, Config, FiltersConfig, ScheduleConfig, load_config, config as _startup_config
 from ..sync import calendar_sync
 from ..sync.cache import load_queue, load_metadata, cache_size_mb, images_dir, calendar_path
 from ..sync.registry import list_calendar_sources
@@ -159,6 +159,7 @@ def api_albums():
                 "owner": photo.display_owner,
                 "photo_count": 0,
                 "enabled": t not in excluded,
+                "share": cfg.filters.album_shares.get(t),
             }
         by_token[t]["photo_count"] += 1
     return jsonify(list(by_token.values()))
@@ -228,15 +229,13 @@ def api_filters():
     if request.method == "GET":
         return jsonify(cfg.filters.model_dump())
     body = request.get_json(force=True)
-    update: dict = {}
-    if "excluded_photos" in body:
-        update["excluded_photos"] = body["excluded_photos"]
-    if "excluded_albums" in body:
-        update["excluded_albums"] = body["excluded_albums"]
+    update = {k: body[k] for k in ("excluded_photos", "excluded_albums", "album_shares") if k in body}
     if update:
-        updated = cfg.filters.model_copy(update=update)
-        cfg = cfg.model_copy(update={"filters": updated})
-        _save_config(cfg)
+        try:
+            updated = FiltersConfig.model_validate({**cfg.filters.model_dump(), **update})
+        except ValidationError:
+            return jsonify({"error": "Ungültige Einstellung"}), 400
+        _save_config(cfg.model_copy(update={"filters": updated}))
     return jsonify({"ok": True})
 
 
@@ -370,6 +369,9 @@ def api_sync():
             ["sudo", "-n", "/bin/systemctl", "start", _SYNC_SERVICE],
             check=True, timeout=5,
         )
+        return jsonify({"ok": True})
+    except subprocess.TimeoutExpired:
+        # `systemctl start` only returns when the sync is done; a longer sync is running, not failing
         return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 import math
 import random
+from collections import Counter
 from datetime import datetime, timezone, timedelta
 
 from ..config import config, LayoutConfig, FiltersConfig
@@ -108,35 +109,36 @@ def build_queue(
         log.warning("Queue builder: pool is empty after filters")
         return []
 
-    # Score-based sampling — pick a working set large enough for portrait
-    # pairing, then truncate to max_slots after building slots.
-    if max_slots is not None and len(pool) > max_slots * 2:
-        now = datetime.now(timezone.utc)
-        now_doy = now.timetuple().tm_yday
-        vh = view_history or {}
-        sc = config.filters.date_range.seasonal
-        seasonal_enabled = (config.filters.date_range.mode == "seasonal" and sc.enabled)
-        weights = []
-        for p in pool:
-            vc, last_seen = vh.get(p.guid, (0, None))
-            s_mult = 1.0
-            if seasonal_enabled and p.captured_at:
-                photo_doy = p.captured_at.timetuple().tm_yday
-                s_mult = _seasonal_multiplier(photo_doy, now_doy, sc)
-            weights.append(calculate_score(vc, last_seen, now, s_mult))
+    # Score = how long ago and how often a photo was shown (see calculate_score)
+    now = datetime.now(timezone.utc)
+    now_doy = now.timetuple().tm_yday
+    vh = view_history or {}
+    sc = config.filters.date_range.seasonal
+    seasonal_enabled = (config.filters.date_range.mode == "seasonal" and sc.enabled)
 
-        # Sample max_slots * 2 distinct photos (enough for pairing overhead)
-        sample_n = min(max_slots * 2, len(pool))
-        pool = _weighted_sample(pool, weights, sample_n)
-
-    slots = _pair_portraits(pool, config.layout)
+    def score_of(p: PhotoMeta) -> float:
+        vc, last_seen = vh.get(p.guid, (0, None))
+        s_mult = 1.0
+        if seasonal_enabled and p.captured_at:
+            s_mult = _seasonal_multiplier(p.captured_at.timetuple().tm_yday, now_doy, sc)
+        return calculate_score(vc, last_seen, now, s_mult)
 
     order = config.rotation.order
-    if order == "random":
-        pass  # weighted sampling already provides variety; preserve score order
-    elif order == "chronological":
+    if config.filters.album_shares:
+        n_slots = max_slots if max_slots is not None else len(_pair_portraits(pool, config.layout))
+        slots = _shared_slots(pool, n_slots, config.filters.album_shares, score_of)
+        if order == "album_grouped":
+            slots.sort(key=lambda sl: photos[sl["guid"] if sl["type"] == "single" else sl["guids"][0]].token)
+    else:
+        # Sample a working set large enough for portrait pairing, then truncate to max_slots
+        if max_slots is not None and len(pool) > max_slots * 2:
+            pool = _weighted_sample(pool, [score_of(p) for p in pool], max_slots * 2)
+        slots = _pair_portraits(pool, config.layout)
+        if order == "random":
+            random.shuffle(slots)   # pairing lists portraits first; truncating would favour them
+
+    if order == "chronological":
         slots.sort(key=_slot_date(photos))
-    # album_grouped: pairs are already grouped by album from _pair_portraits
 
     if max_slots is not None:
         slots = slots[:max_slots]
@@ -165,6 +167,53 @@ def _weighted_sample(
     ]
     keyed.sort(reverse=True)
     return [p for _, p in keyed[:k]]
+
+
+# ---------------------------------------------------------------------------
+# Album shares
+# ---------------------------------------------------------------------------
+
+def _album_quotas(pool: list[PhotoMeta], shares: dict[str, int]) -> dict[str, float]:
+    """Fraction of the slots per album (sums to 1). Set shares count as they are; the rest is split
+    among the other albums by photo count. Above 100 %, or with no other album, set shares are scaled."""
+    counts = Counter(p.token for p in pool)
+    fixed = {t: shares[t] / 100 for t in counts if t in shares}
+    free = {t: n for t, n in counts.items() if t not in fixed}
+    total = sum(fixed.values())
+    if fixed and (not free or total >= 1):
+        return {**{t: v / total for t, v in fixed.items()}, **{t: 0.0 for t in free}}
+    n_free = sum(free.values())
+    return {**fixed, **{t: (1 - total) * n / n_free for t, n in free.items()}}
+
+
+def _slot_counts(quotas: dict[str, float], n_slots: int) -> dict[str, int]:
+    """Whole slots per album, n_slots in total. Systematic sampling: each album gets its quota rounded
+    up or down at random, so it is right on average even when a queue has only a few slots."""
+    start, reached, used = random.random(), 0.0, 0
+    result = {}
+    for token, quota in quotas.items():
+        reached += quota * n_slots
+        take = 0
+        while used < n_slots and start + used < reached:
+            take, used = take + 1, used + 1
+        result[token] = take
+    if used < n_slots:   # float rounding at the very end
+        result[max(quotas, key=quotas.get)] += n_slots - used
+    return result
+
+
+def _shared_slots(pool: list[PhotoMeta], n_slots: int, shares: dict[str, int], score_of) -> list[Slot]:
+    slots: list[Slot] = []
+    for token, k in _slot_counts(_album_quotas(pool, shares), n_slots).items():
+        if not k:
+            continue
+        album = [p for p in pool if p.token == token]
+        picked = _weighted_sample(album, [score_of(p) for p in album], min(2 * k, len(album)))
+        own = _pair_portraits(picked, config.layout)
+        random.shuffle(own)
+        slots += [own[i % len(own)] for i in range(k)]   # a small album with a large share repeats
+    random.shuffle(slots)
+    return slots
 
 
 # ---------------------------------------------------------------------------
