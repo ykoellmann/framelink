@@ -450,6 +450,10 @@ select:focus, input:focus {
   margin-bottom: 10px;
 }
 .period-sep { color: var(--text-3); font-size: 0.85rem; text-align: center; }
+.day-row { display: flex; gap: 4px; margin: -2px 0 16px; }
+.day { flex: 1; min-width: 0; padding: 7px 0; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent; color: var(--text-3); font: inherit; font-size: .8rem; cursor: pointer; }
+.day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .period-del {
   width: 32px; height: 32px;
   border-radius: 6px;
@@ -642,7 +646,7 @@ select:focus, input:focus {
           <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           Zeitraum hinzufügen
         </button>
-        <button class="btn btn-primary btn-block" onclick="saveSchedule()">Speichern</button>
+        <p class="period-sep" style="margin-top:10px">Änderungen werden sofort gespeichert. Ein Zeitraum über Mitternacht zählt zu dem Tag, an dem er beginnt.</p>
       </div>
     </div>
   </div>
@@ -969,8 +973,11 @@ async function saveDisplay() {
 
 // ── Schedule ─────────────────────────────────────────────────────────
 let _periods = [];
+let _saveTimer = null;
+const DAYS = [["mon","Mo"],["tue","Di"],["wed","Mi"],["thu","Do"],["fri","Fr"],["sat","Sa"],["sun","So"]];
 
 async function loadSchedule() {
+  if (_saveTimer) return;   // keep edits that are about to be saved
   const s = await api("/api/config/schedule");
   _periods = s.active_periods;
   renderPeriods();
@@ -979,22 +986,38 @@ async function loadSchedule() {
 function renderPeriods() {
   document.getElementById("periodList").innerHTML = _periods.map((p, i) => `
     <div class="period-row">
-      <input type="time" value="${p.start}" onchange="_periods[${i}].start=this.value">
+      <input type="time" value="${p.start}" onchange="_periods[${i}].start=this.value;saveScheduleSoon()">
       <div class="period-sep">–</div>
-      <input type="time" value="${p.end}"   onchange="_periods[${i}].end=this.value">
+      <input type="time" value="${p.end}"   onchange="_periods[${i}].end=this.value;saveScheduleSoon()">
       <button class="period-del" onclick="removePeriod(${i})" title="Entfernen">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
+    <div class="day-row">${DAYS.map(([key, label]) => `
+      <button type="button" class="day" aria-pressed="${p.days.includes(key)}" onclick="toggleDay(${i},'${key}')">${label}</button>`).join("")}
+    </div>
   `).join("");
 }
 
-function addPeriod()       { _periods.push({ start: "08:00", end: "22:00" }); renderPeriods(); }
-function removePeriod(i)   { _periods.splice(i, 1); renderPeriods(); }
+function toggleDay(i, day) {
+  const on = new Set(_periods[i].days);
+  if (!on.delete(day)) on.add(day);
+  _periods[i].days = DAYS.map(d => d[0]).filter(k => on.has(k));
+  renderPeriods();
+  saveScheduleSoon();
+}
+
+function addPeriod()     { _periods.push({ start: "08:00", end: "22:00", days: DAYS.map(d => d[0]) }); renderPeriods(); saveScheduleSoon(); }
+function removePeriod(i) { _periods.splice(i, 1); renderPeriods(); saveScheduleSoon(); }
+
+// Wait a moment: phone time pickers report every turn of the wheel, and the TV must not follow each one
+function saveScheduleSoon() { clearTimeout(_saveTimer); _saveTimer = setTimeout(saveSchedule, 1500); }
 
 async function saveSchedule() {
-  await api("/api/config/schedule", { method: "POST", body: JSON.stringify({ active_periods: _periods }) });
-  toast("Zeitplan gespeichert");
+  _saveTimer = null;
+  if (_periods.some(p => !p.start || !p.end)) { toast("Bitte Start und Ende ausfüllen"); return; }
+  const r = await api("/api/config/schedule", { method: "POST", body: JSON.stringify({ active_periods: _periods }) });
+  toast(r.ok ? "Zeitplan gespeichert" : (r.error || "Speichern fehlgeschlagen"));
 }
 
 // ── Calendar ─────────────────────────────────────────────────────────

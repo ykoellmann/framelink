@@ -1,0 +1,30 @@
+import pytest
+
+from framelink_frame.config import load_config
+from framelink_frame.webui import main as webui
+
+
+@pytest.fixture
+def cfg_file(monkeypatch, tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("schedule:\n  active_periods:\n    - {start: '08:00', end: '22:00'}\n")
+    monkeypatch.setattr(webui, "_CONFIG_PATH", path)
+    monkeypatch.setenv("FRAMELINK_IPC_DIR", str(tmp_path))
+    monkeypatch.setattr(webui, "_write_cmd", lambda cmd: None)
+    return path
+
+
+def test_days_are_saved_and_read_back(cfg_file):
+    period = {"start": "07:00", "end": "09:30", "days": ["mon", "fri"]}
+    r = webui.app.test_client().post("/api/config/schedule", json={"active_periods": [period]})
+    assert r.get_json() == {"ok": True}
+    saved = load_config(cfg_file).schedule.active_periods[0]
+    assert (saved.start, saved.end, saved.days) == ("07:00", "09:30", ["mon", "fri"])
+
+
+@pytest.mark.parametrize("period", [{"start": "", "end": "22:00"}, {"start": "08:00", "end": "22:00", "days": ["xyz"]}])
+def test_invalid_schedule_is_refused_and_not_written(cfg_file, period):
+    before = cfg_file.read_text()
+    r = webui.app.test_client().post("/api/config/schedule", json={"active_periods": [period]})
+    assert r.status_code == 400
+    assert cfg_file.read_text() == before
