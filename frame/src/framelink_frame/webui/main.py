@@ -20,7 +20,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 from pydantic import ValidationError
 
 from .. import ipc
-from ..config import CalendarConfig, Config, load_config, config as _startup_config
+from ..config import CalendarConfig, Config, ScheduleConfig, load_config, config as _startup_config
 from ..sync import calendar_sync
 from ..sync.cache import load_queue, load_metadata, cache_size_mb, images_dir, calendar_path
 from ..sync.registry import list_calendar_sources
@@ -210,7 +210,11 @@ def api_schedule():
     if request.method == "GET":
         return jsonify(cfg.schedule.model_dump())
     body = request.get_json(force=True)
-    updated = cfg.schedule.model_copy(update=body)
+    try:
+        # Validate: a bad time written to config.yaml would stop the display service
+        updated = ScheduleConfig.model_validate({**cfg.schedule.model_dump(), **body})
+    except (ValidationError, TypeError):
+        return jsonify({"error": "Ungültige Uhrzeit oder Wochentag"}), 400
     cfg = cfg.model_copy(update={"schedule": updated})
     _save_config(cfg)
     return jsonify({"ok": True})

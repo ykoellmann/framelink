@@ -57,9 +57,17 @@ class LayoutConfig(BaseModel):
     fill_mode: Literal["blurred", "black"] = "blurred"
 
 
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")   # index = datetime.weekday()
+_HHMM = r"^(([01]?\d|2[0-3]):[0-5]\d|24:00)$"
+
+
 class ActivePeriod(BaseModel):
-    start: str = "08:00"  # HH:MM
-    end: str = "22:00"
+    start: str = Field("08:00", pattern=_HHMM)
+    end: str = Field("22:00", pattern=_HHMM)   # earlier than start = runs over midnight
+    # Days on which the period starts; over midnight it continues into the next day
+    days: list[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]] = Field(
+        default_factory=lambda: list(WEEKDAYS)
+    )
 
 
 class ScheduleConfig(BaseModel):

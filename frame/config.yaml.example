@@ -33,6 +33,7 @@ schedule:
   active_periods:
     - start: "08:00"
       end: "22:00"
+      # days: [mon, tue, wed, thu, fri, sat, sun]   # default: every day
 
 filters:
   date_range:

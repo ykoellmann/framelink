@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from .. import ipc
+from ..config import WEEKDAYS
 
 log = logging.getLogger(__name__)
 
@@ -144,9 +145,18 @@ def render_due(force_render: bool, paused: bool, now: float, last_advance: float
     return force_render or (not paused and now - last_advance >= interval_s)
 
 
-def in_period(current: int, start: int, end: int) -> bool:
-    """Is minute-of-day `current` inside start..end (end exclusive)? start > end runs over midnight."""
-    return start <= current < end if start <= end else current >= start or current < end
+def is_active(periods, now) -> bool:
+    """Does any period cover the datetime `now`? A period belongs to the day it starts on."""
+    minute = now.hour * 60 + now.minute
+    today, yesterday = WEEKDAYS[now.weekday()], WEEKDAYS[now.weekday() - 1]
+    for p in periods:
+        start, end = (int(h) * 60 + int(m) for h, m in (t.split(":") for t in (p.start, p.end)))
+        if start <= end:
+            if today in p.days and start <= minute < end:
+                return True
+        elif (today in p.days and minute >= start) or (yesterday in p.days and minute < end):
+            return True
+    return False
 
 
 class DisplayService:
@@ -176,6 +186,7 @@ class DisplayService:
         self.slot_index = 0
         self.paused = False
         self.running = True
+        self.screen_is_on = None       # unknown: switch the TV to whatever the schedule says
         self.current_surface = None    # what is on screen (base + clock pill)
         self.base_surface = None       # the rendered slot without the clock, redrawn once a minute
         self.clock_shown = None        # the HH:MM currently drawn
@@ -337,13 +348,16 @@ class DisplayService:
         from pathlib import Path as _Path
         cfg_path = os.environ.get("FRAMELINK_CONFIG")
         new_cfg = _load_config(_Path(cfg_path) if cfg_path else None)
+        if new_cfg.schedule != self.config.schedule:
+            # Send on/off again even if nothing changes for us: the TV may have been switched by hand
+            self.screen_is_on = None
         self.config = new_cfg
         # Update the module-level singleton so overlay.py, renderer etc. see the change
         _cfg_mod.config = new_cfg
         log.info("Config reloaded (interval=%.1fmin, overlay=%s, schedule=%s)",
                  new_cfg.rotation.interval_minutes,
                  new_cfg.overlay.enabled,
-                 [(p.start, p.end) for p in new_cfg.schedule.active_periods])
+                 [(p.start, p.end, ",".join(p.days)) for p in new_cfg.schedule.active_periods])
 
     def handle_cmd(self, cmd: str) -> bool:
         """Handle an IPC command. Returns True if the display should advance immediately."""
@@ -417,14 +431,7 @@ class DisplayService:
 
     def is_active_now(self) -> bool:
         from datetime import datetime
-        now = datetime.now()
-        current = now.hour * 60 + now.minute
-        for period in self.config.schedule.active_periods:
-            sh, sm = map(int, period.start.split(":"))
-            eh, em = map(int, period.end.split(":"))
-            if in_period(current, sh * 60 + sm, eh * 60 + em):
-                return True
-        return False
+        return is_active(self.config.schedule.active_periods, datetime.now())
 
     # ------------------------------------------------------------------
     # Main loop
@@ -441,7 +448,6 @@ class DisplayService:
         last_advance = 0.0
         last_cmd_poll = 0.0
         force_render = True
-        screen_is_on = None  # unknown at start: switch the TV to whatever the schedule says
 
         while self.running:
             now = time.monotonic()
@@ -488,10 +494,10 @@ class DisplayService:
 
             # Outside active hours → turn screen off, poll events so window stays responsive
             if not self.is_active_now():
-                if screen_is_on is not False:
+                if self.screen_is_on is not False:
                     log.info("Outside active hours — screen off")
                     self.screen_off()
-                    screen_is_on = False
+                    self.screen_is_on = False
                 # Sleep in short bursts to keep event loop alive
                 for _ in range(50):  # ~5 s, so the TV comes on close to the scheduled time
                     time.sleep(0.1)
@@ -506,10 +512,10 @@ class DisplayService:
                 continue
 
             # Entering active hours — turn screen back on
-            if not screen_is_on:
+            if not self.screen_is_on:
                 log.info("Entering active hours — screen on")
                 self.screen_on()
-                screen_is_on = True
+                self.screen_is_on = True
                 force_render = True
                 last_advance = 0.0
 
