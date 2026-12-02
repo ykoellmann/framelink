@@ -204,4 +204,6 @@ def pil_to_pygame_surface(img: Image.Image):
     """Convert a PIL Image to a pygame Surface (lazy import to keep pygame optional)."""
     import pygame
     raw = img.tobytes()
-    return pygame.image.frombytes(raw, img.size, "RGB")
+    surf = pygame.image.frombytes(raw, img.size, "RGB")
+    # Match the screen's pixel format: blending 24-bit surfaces costs the Pi about 4x per fade frame
+    return surf.convert() if pygame.display.get_surface() else surf
