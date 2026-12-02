@@ -1,6 +1,6 @@
 from datetime import date
 
-from framelink_frame.display.main import calendar_update
+from framelink_frame.display.main import calendar_update, render_due
 from framelink_frame.sync import cache, calendar_sync
 
 TZ = "Europe/Berlin"
@@ -35,3 +35,13 @@ def test_unchanged_calendar_payload_does_not_trigger_a_redraw(cache_dir, monkeyp
     stamp, _ = calendar_update(None, TZ)
     cache.save_calendar(payload)                          # the sync ran again, same content: file untouched
     assert calendar_update(stamp, TZ) is None
+
+
+def test_first_picture_does_not_wait_for_the_interval_after_boot():
+    # 200 s after boot with a 30 min interval: a forced draw must happen, also while paused
+    assert render_due(True, False, now=200.0, last_advance=0.0, interval_s=1800)
+    assert render_due(True, True, now=200.0, last_advance=0.0, interval_s=1800)
+    # without force the interval and the pause still apply
+    assert not render_due(False, False, now=200.0, last_advance=100.0, interval_s=1800)
+    assert render_due(False, False, now=2000.0, last_advance=100.0, interval_s=1800)
+    assert not render_due(False, True, now=2000.0, last_advance=100.0, interval_s=1800)

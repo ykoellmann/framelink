@@ -127,7 +127,7 @@ PKGS=(
 )
 
 if [[ $OPT_NO_CEC -eq 0 ]]; then
-  PKGS+=(cec-utils)
+  PKGS+=(cec-utils v4l-utils)   # v4l-utils: cec-ctl, used by the display service to switch the TV
 fi
 
 apt-get install -y --no-install-recommends "${PKGS[@]}"
