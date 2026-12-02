@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
@@ -93,6 +93,8 @@ class FiltersConfig(BaseModel):
     date_range: DateFilterConfig = Field(default_factory=DateFilterConfig)
     excluded_photos: list[str] = Field(default_factory=list)   # iCloud photo GUIDs
     excluded_albums: list[str] = Field(default_factory=list)   # iCloud album tokens
+    # album token -> percent of the pictures shown; albums without an entry share the rest by photo count
+    album_shares: dict[str, Annotated[int, Field(ge=1, le=100)]] = Field(default_factory=dict)
 
 
 class SyncConfig(BaseModel):
