@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import random
 import signal
 import sys
@@ -40,6 +41,38 @@ def _run_cmd(args: list[str]) -> bool:
         return False
     except Exception as e:
         log.warning("Command %s failed: %s", args[0], e)
+        return False
+
+
+_CEC_DEV = "/dev/cec0"
+
+
+def _cec_ctl(*args: str) -> str:
+    import subprocess
+    return subprocess.run(["cec-ctl", "-d", _CEC_DEV, *args], check=True, timeout=10,
+                          capture_output=True, text=True).stdout
+
+
+def _cec_power(on: bool) -> bool:
+    """Switch the TV over HDMI-CEC. False if there is no CEC adapter or TV, so other methods can be tried."""
+    if not os.path.exists(_CEC_DEV):
+        return False
+    try:
+        # Claims a logical address (lost on every reboot) and reports which HDMI port we are on
+        match = re.search(r"Physical Address\s*:\s*([0-9a-f](?:\.[0-9a-f]){3})", _cec_ctl("--playback"))
+        if not match or match.group(1) == "f.f.f.f":
+            return False
+        source = ("--skip-info", "--to", "15", "--active-source", f"phys-addr={match.group(1)}")
+        if on:
+            _cec_ctl("--skip-info", "--to", "0", "--image-view-on")
+            _cec_ctl(*source)   # make the TV switch to our input
+        else:
+            _cec_ctl(*source)   # some TVs ignore standby from a device that is not the active source
+            time.sleep(3)
+            _cec_ctl("--skip-info", "--to", "0", "--standby")
+        return True
+    except Exception as e:
+        log.warning("CEC %s failed: %s", "on" if on else "off", e)
         return False
 
 
@@ -100,6 +133,15 @@ def calendar_update(prev_stamp, tz_name: str):
         return None
     data = load_calendar()
     return stamp, (data.get("entries", []) if data else [])
+
+
+def render_due(force_render: bool, paused: bool, now: float, last_advance: float, interval_s: float) -> bool:
+    """Draw now? A forced redraw (start, command, new calendar data, midnight) never waits, also while paused.
+
+    It must not depend on the interval: monotonic() counts from boot, so right after a reboot
+    `now` is smaller than the interval and the screen would stay black for that long.
+    """
+    return force_render or (not paused and now - last_advance >= interval_s)
 
 
 class DisplayService:
@@ -341,7 +383,10 @@ class DisplayService:
         self.show_black()
         if self._windowed:
             return
-        if _run_cmd(["vcgencmd", "display_power", "0"]):
+        # CEC first: under KMS vcgencmd reports success without doing anything
+        if _cec_power(False):
+            log.info("TV off (HDMI-CEC)")
+        elif _run_cmd(["vcgencmd", "display_power", "0"]):
             log.info("HDMI off (vcgencmd)")
         elif _kscreen_dpms("off", self.screen_w, self.screen_h):
             log.info("Display off (kscreen-doctor %dx%d)", self.screen_w, self.screen_h)
@@ -353,7 +398,9 @@ class DisplayService:
     def screen_on(self) -> None:
         if self._windowed:
             return
-        if _run_cmd(["vcgencmd", "display_power", "1"]):
+        if _cec_power(True):
+            log.info("TV on (HDMI-CEC)")
+        elif _run_cmd(["vcgencmd", "display_power", "1"]):
             log.info("HDMI on (vcgencmd)")
         elif _kscreen_dpms("on", self.screen_w, self.screen_h):
             log.info("Display on (kscreen-doctor %dx%d)", self.screen_w, self.screen_h)
@@ -459,8 +506,7 @@ class DisplayService:
                 last_advance = 0.0
 
             # Time to advance to next slot?
-            # A forced redraw (command, new calendar data, midnight) also happens while paused
-            if (not self.paused or force_render) and (now - last_advance >= interval_s):
+            if render_due(force_render, self.paused, now, last_advance, interval_s):
                 if not force_render:  # avoid double-advance on reload
                     self.advance_slot()
                 force_render = False
