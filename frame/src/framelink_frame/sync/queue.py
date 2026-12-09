@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import math
 import random
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
 
 from ..config import config, LayoutConfig, FiltersConfig
@@ -127,15 +127,17 @@ def build_queue(
     if config.filters.album_shares:
         n_slots = max_slots if max_slots is not None else len(_pair_portraits(pool, config.layout))
         slots = _shared_slots(pool, n_slots, config.filters.album_shares, score_of)
-        if order == "album_grouped":
-            slots.sort(key=lambda sl: photos[sl["guid"] if sl["type"] == "single" else sl["guids"][0]].token)
+        if order == "random":
+            slots = _interleave(slots, lambda sl: photos[_first_guid(sl)].token)
+        elif order == "album_grouped":
+            slots.sort(key=lambda sl: photos[_first_guid(sl)].token)
     else:
         # Sample a working set large enough for portrait pairing, then truncate to max_slots
         if max_slots is not None and len(pool) > max_slots * 2:
             pool = _weighted_sample(pool, [score_of(p) for p in pool], max_slots * 2)
         slots = _pair_portraits(pool, config.layout)
-        if order == "random":
-            random.shuffle(slots)   # pairing lists portraits first; truncating would favour them
+        if order == "random":   # pairing lists portraits first; truncating would favour them
+            slots = _interleave(slots, lambda sl: photos[_first_guid(sl)].token)
 
     if order == "chronological":
         slots.sort(key=_slot_date(photos))
@@ -212,8 +214,26 @@ def _shared_slots(pool: list[PhotoMeta], n_slots: int, shares: dict[str, int], s
         own = _pair_portraits(picked, config.layout)
         random.shuffle(own)
         slots += [own[i % len(own)] for i in range(k)]   # a small album with a large share repeats
-    random.shuffle(slots)
     return slots
+
+
+def _first_guid(slot: Slot) -> str:
+    return slot["guid"] if slot["type"] == "single" else slot["guids"][0]
+
+
+def _interleave(slots: list[Slot], key) -> list[Slot]:
+    """Spread slots of different groups (albums) evenly, in random order within each group.
+    A plain shuffle leaves runs of ten from one album."""
+    groups: dict = defaultdict(list)
+    for slot in slots:
+        groups[key(slot)].append(slot)
+    keyed = []
+    for items in groups.values():
+        random.shuffle(items)
+        offset = random.random()
+        keyed += [((i + offset) / len(items), slot) for i, slot in enumerate(items)]
+    keyed.sort(key=lambda pair: pair[0])
+    return [slot for _, slot in keyed]
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +288,7 @@ def _pair_portraits(pool: list[PhotoMeta], layout: LayoutConfig) -> list[Slot]:
     for photo in portraits:
         if photo.guid in used:
             continue
-        partner = _find_partner(photo, portraits, used, pref)
+        partner = _find_partner(photo, portraits, used, pref, layout.pair_same_scene_seconds)
         if partner:
             slots.append({"type": "pair", "guids": [photo.guid, partner.guid]})
             used.add(photo.guid)
@@ -288,8 +308,15 @@ def _find_partner(
     pool: list[PhotoMeta],
     used: set[str],
     pref: str,
+    same_scene_seconds: int = 0,
 ) -> PhotoMeta | None:
-    candidates = [p for p in pool if p.guid != photo.guid and p.guid not in used]
+    # Shots of the same scene are out before any preference counts. Pictures taken seconds apart look alike
+    # even when the framing differs, which an image hash does not see. Photos without a date are never excluded.
+    def same_scene(p: PhotoMeta) -> bool:
+        return (same_scene_seconds > 0 and photo.captured_at is not None and p.captured_at is not None
+                and abs((photo.captured_at - p.captured_at).total_seconds()) <= same_scene_seconds)
+
+    candidates = [p for p in pool if p.guid != photo.guid and p.guid not in used and not same_scene(p)]
 
     def score(p: PhotoMeta) -> int:
         if pref == "same_album_same_day":
