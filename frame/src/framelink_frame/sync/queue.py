@@ -124,7 +124,7 @@ def build_queue(
         return calculate_score(vc, last_seen, now, s_mult)
 
     order = config.rotation.order
-    if config.filters.album_shares:
+    if config.filters.album_shares or config.filters.people_share is not None:
         n_slots = max_slots if max_slots is not None else len(_pair_portraits(pool, config.layout))
         slots = _shared_slots(pool, n_slots, config.filters.album_shares, score_of)
         if order == "random":
@@ -207,14 +207,38 @@ def _slot_counts(quotas: dict[str, float], n_slots: int) -> dict[str, int]:
 def _shared_slots(pool: list[PhotoMeta], n_slots: int, shares: dict[str, int], score_of) -> list[Slot]:
     slots: list[Slot] = []
     for token, k in _slot_counts(_album_quotas(pool, shares), n_slots).items():
-        if not k:
-            continue
-        album = [p for p in pool if p.token == token]
-        picked = _weighted_sample(album, [score_of(p) for p in album], min(2 * k, len(album)))
-        own = _pair_portraits(picked, config.layout)
-        random.shuffle(own)
-        slots += [own[i % len(own)] for i in range(k)]   # a small album with a large share repeats
+        if k:
+            slots += _album_slots([p for p in pool if p.token == token], k, score_of)
     return slots
+
+
+def _is_people(p: PhotoMeta) -> bool:
+    return p.face_area is not None and p.face_area >= config.filters.people_min_face_area
+
+
+def _album_slots(album: list[PhotoMeta], k: int, score_of) -> list[Slot]:
+    """k slots from one album. With a people share, that part of them shows people (paired among
+    themselves); an album without people photos, or with only people photos, is not split."""
+    share = config.filters.people_share
+    people = [p for p in album if _is_people(p)]
+    rest = [p for p in album if not _is_people(p)]
+    if share is None or not people or not rest:
+        return _draw(album, k, score_of)
+    want = k * share / 100
+    n_people = int(want) + (random.random() < want - int(want))   # rounded at random: right on average
+    people_guids = {p.guid for p in people}
+    own = _draw(people, n_people, score_of) + _draw(rest, k - n_people, score_of)
+    return _interleave(own, lambda sl: _first_guid(sl) in people_guids)
+
+
+def _draw(photos: list[PhotoMeta], k: int, score_of) -> list[Slot]:
+    """k slots from these photos: weighted sample, pairing, shuffle. A small group with many slots repeats."""
+    if not k or not photos:
+        return []
+    picked = _weighted_sample(photos, [score_of(p) for p in photos], min(2 * k, len(photos)))
+    own = _pair_portraits(picked, config.layout)
+    random.shuffle(own)
+    return [own[i % len(own)] for i in range(k)]
 
 
 def _first_guid(slot: Slot) -> str:

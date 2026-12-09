@@ -98,6 +98,10 @@ class FiltersConfig(BaseModel):
     excluded_albums: list[str] = Field(default_factory=list)   # iCloud album tokens
     # album token -> percent of the pictures shown; albums without an entry share the rest by photo count
     album_shares: dict[str, Annotated[int, Field(ge=1, le=100)]] = Field(default_factory=dict)
+    # Percent of the pictures that show people (None = off). Applied inside each album that has such photos.
+    people_share: int | None = Field(None, ge=0, le=100)
+    # A photo shows people if its largest face covers at least this share of the picture (the registry measures it)
+    people_min_face_area: float = Field(0.02, gt=0, le=1)
 
 
 class SyncConfig(BaseModel):

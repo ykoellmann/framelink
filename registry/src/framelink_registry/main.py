@@ -13,7 +13,7 @@ from .auth import require_api_key
 from .config import settings
 from .database import Base, engine
 from .jobs import refresh_all_albums, refresh_all_calendars
-from .routers import albums, calendar, frames
+from .routers import albums, calendar, frames, photos
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +65,7 @@ app = FastAPI(
 app.include_router(albums.router)
 app.include_router(calendar.router)
 app.include_router(frames.router)
+app.include_router(photos.router)
 
 ADMIN_PAGE = Path(__file__).parent / "static" / "admin.html"
 

@@ -1,10 +1,11 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..analysis import analyze_album_safely
 from ..auth import require_api_key
 from ..database import get_db
 from ..icloud import extract_token, fetch_album_metadata, is_invite_url
@@ -20,7 +21,7 @@ router = APIRouter(
 
 
 @router.post("", response_model=AlbumRead, status_code=status.HTTP_201_CREATED)
-async def add_album(body: AlbumCreate, db: AsyncSession = Depends(get_db)) -> Album:
+async def add_album(body: AlbumCreate, background: BackgroundTasks, db: AsyncSession = Depends(get_db)) -> Album:
     """Register a new iCloud shared album by URL."""
     token = extract_token(body.url)
     if not token:
@@ -65,6 +66,7 @@ async def add_album(body: AlbumCreate, db: AsyncSession = Depends(get_db)) -> Al
     db.add(album)
     await db.commit()
     await db.refresh(album)
+    background.add_task(analyze_album_safely, token)   # which photos show people; takes a while
     return album
 
 

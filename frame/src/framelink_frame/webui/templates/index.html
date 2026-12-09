@@ -907,6 +907,7 @@ async function loadAlbums() {
     el.innerHTML = '<div style="color:var(--text-3);padding:12px 0">Keine Alben registriert</div>';
     return;
   }
+  _peopleShare = (await api("/api/config/filters")).people_share;
   el.innerHTML = _albumData.map(a => `
     <div class="album-row">
       <div class="album-icon">
@@ -927,7 +928,30 @@ async function loadAlbums() {
         <span class="toggle-track"></span>
       </label>
     </div>
-  `).join("") + shareNote();
+  `).join("") + shareNote() + peopleCard();
+}
+
+let _peopleShare = null;
+function peopleCard() {
+  return `<div class="album-row" style="flex-wrap:wrap">
+    <div style="flex:1;min-width:0">
+      <div class="album-name">Bilder mit Menschen</div>
+      <div class="album-meta">Anteil innerhalb jedes Albums, in dem Menschen vorkommen. Alben ohne Menschen (z. B. Katzen) bleiben, wie sie sind. Die Erkennung läuft auf centre und braucht nach dem Hinzufügen eines Albums einen Moment.</div>
+    </div>
+    <select class="share-select" onchange="setPeopleShare(this.value)">
+      <option value="">aus</option>
+      ${[10,20,30,40,50,60,70,80,90].map(v => `<option value="${v}" ${_peopleShare === v ? "selected" : ""}>${v} %</option>`).join("")}
+    </select>
+  </div>`;
+}
+
+async function setPeopleShare(value) {
+  _peopleShare = value ? Number(value) : null;
+  const r = await api("/api/config/filters", { method: "POST", body: JSON.stringify({ people_share: _peopleShare }) });
+  if (!r.ok) { toast(r.error || "Speichern fehlgeschlagen"); return; }
+  toast("Gespeichert, wird angewendet …");
+  clearTimeout(_shareTimer);
+  _shareTimer = setTimeout(() => api("/api/sync", { method: "POST" }), 3000);
 }
 
 function shareNote() {

@@ -61,6 +61,21 @@ def fetch_albums() -> list[RegistryAlbum]:
     return albums
 
 
+def fetch_photo_analysis() -> dict[str, float]:
+    """{photo id: share of the picture the largest face covers}. Empty if the registry has no analysis
+    (older registry, not reachable): the people share then has no effect."""
+    try:
+        resp = httpx.get(
+            f"{config.registry.url.rstrip('/')}/api/photo-analysis",
+            headers=_headers(config.registry.api_key), timeout=30,
+        )
+        resp.raise_for_status()
+        return {g: v["area"] for g, v in resp.json().get("photos", {}).items()}
+    except Exception as exc:
+        log.warning("No face analysis from the registry: %s", exc)
+        return {}
+
+
 # The calendar functions take the config explicitly: the web UI re-reads config.yaml
 # on every request, so the module-level singleton would be stale there.
 
