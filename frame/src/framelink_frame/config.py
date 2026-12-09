@@ -55,6 +55,9 @@ class LayoutConfig(BaseModel):
         "same_album_same_day", "same_album", "any"
     ] = "same_album_same_day"
     fill_mode: Literal["blurred", "black"] = "blurred"
+    # Portraits taken this many seconds apart or less count as the same scene and are not shown side by side
+    # (this beats the same-day preference). 0 = off.
+    pair_same_scene_seconds: int = Field(15, ge=0)
 
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")   # index = datetime.weekday()

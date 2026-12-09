@@ -27,6 +27,7 @@ layout:
   portrait_pairing: true
   portrait_pair_preference: same_album_same_day  # same_album_same_day | same_album | any
   fill_mode: blurred  # blurred | black
+  pair_same_scene_seconds: 15  # portraits taken this close together (same scene) are not paired; 0 = off
 
 schedule:
   # end earlier than start (e.g. 18:00 - 02:00) runs over midnight
