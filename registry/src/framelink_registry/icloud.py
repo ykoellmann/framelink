@@ -191,47 +191,53 @@ _CK_PAGE = 200
 _CK_MAX_PAGES = 100  # shortcut: counts at most ~10k photos, raise if an album gets bigger
 
 
-async def _fetch_cloudkit_metadata(token: str) -> dict:
-    """Album name, owner and photo count of a current-style link.
+async def _ck_album(client: httpx.AsyncClient, token: str) -> tuple[dict, list[dict]]:
+    """Resolve a current-style link and return (resolve result, all asset and master records).
 
     Two steps, like the iCloud web page: resolve the link (gives a short-lived access token and the
-    database host), then page through the album's asset records to count them.
+    database host), then page through the album's records.
     """
+    resp = await client.post(
+        f"{_CK}/public/records/resolve?remapEnums=true",
+        content=json.dumps({"shortGUIDs": [{"value": token}]}),
+        headers=_CK_HEADERS,
+    )
+    resp.raise_for_status()
+    res = resp.json()["results"][0]
+    access = res.get("anonymousPublicAccess")
+    if not access or res.get("requireAppleLogin"):
+        raise ValueError(f"album is not publicly readable: {res.get('reason') or res.get('serverErrorCode') or 'no public access'}")
+
+    url = f"{access['databasePartition']}/database/1/com.apple.photos.cloud/production/shared/records/query"
+    params = {"remapEnums": "true", "sharing_url_key": token, "publicAccessAuthToken": access["token"]}
+    records, marker = [], None
+    for _ in range(_CK_MAX_PAGES):
+        body = {
+            "query": {
+                "recordType": "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted",
+                "filterBy": [{"fieldName": "direction", "comparator": "EQUALS",
+                              "fieldValue": {"value": "DESCENDING", "type": "STRING"}}],
+            },
+            "zoneID": res["zoneID"],
+            "resultsLimit": _CK_PAGE,
+        }
+        if marker:
+            body["continuationMarker"] = marker
+        page = await client.post(url, params=params, content=json.dumps(body), headers=_CK_HEADERS)
+        page.raise_for_status()
+        data = page.json()
+        records += data.get("records", [])
+        marker = data.get("continuationMarker")
+        if not marker:
+            break
+    return res, records
+
+
+async def _fetch_cloudkit_metadata(token: str) -> dict:
+    """Album name, owner and photo count of a current-style link."""
     async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(
-            f"{_CK}/public/records/resolve?remapEnums=true",
-            content=json.dumps({"shortGUIDs": [{"value": token}]}),
-            headers=_CK_HEADERS,
-        )
-        resp.raise_for_status()
-        res = resp.json()["results"][0]
-        access = res.get("anonymousPublicAccess")
-        if not access or res.get("requireAppleLogin"):
-            raise ValueError(f"album is not publicly readable: {res.get('reason') or res.get('serverErrorCode') or 'no public access'}")
-
-        url = f"{access['databasePartition']}/database/1/com.apple.photos.cloud/production/shared/records/query"
-        params = {"remapEnums": "true", "sharing_url_key": token, "publicAccessAuthToken": access["token"]}
-        count, marker = 0, None
-        for _ in range(_CK_MAX_PAGES):
-            body = {
-                "query": {
-                    "recordType": "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted",
-                    "filterBy": [{"fieldName": "direction", "comparator": "EQUALS",
-                                  "fieldValue": {"value": "DESCENDING", "type": "STRING"}}],
-                },
-                "zoneID": res["zoneID"],
-                "resultsLimit": _CK_PAGE,
-            }
-            if marker:
-                body["continuationMarker"] = marker
-            page = await client.post(url, params=params, content=json.dumps(body), headers=_CK_HEADERS)
-            page.raise_for_status()
-            data = page.json()
-            count += sum(1 for r in data.get("records", []) if r.get("recordType") == "CPLAsset")
-            marker = data.get("continuationMarker")
-            if not marker:
-                break
-
+        res, records = await _ck_album(client, token)
+    count = sum(1 for r in records if r.get("recordType") == "CPLAsset")
     owner = (res.get("ownerIdentity") or {}).get("nameComponents") or {}
     title = ((res.get("share") or {}).get("fields") or {}).get("cloudkit.title", {}).get("value")
     return {
@@ -240,3 +246,21 @@ async def _fetch_cloudkit_metadata(token: str) -> dict:
         "owner_last": owner.get("familyName"),
         "photo_count": count,
     }
+
+
+def photo_guid(record_name: str) -> str:
+    """The frame's id for a photo. Must stay equal to framelink_frame.sync.cloudkit.photo_guid."""
+    return "ck-" + record_name.replace("/", "_").replace("+", "-")
+
+
+async def fetch_cloudkit_thumbs(client: httpx.AsyncClient, token: str) -> dict[str, str]:
+    """{photo id: URL of its small preview picture} for a current-style album."""
+    _, records = await _ck_album(client, token)
+    thumbs = {}
+    for r in records:
+        if r.get("recordType") != "CPLMaster":
+            continue
+        url = ((r.get("fields") or {}).get("resJPEGThumbRes", {}).get("value") or {}).get("downloadURL")
+        if url:
+            thumbs[photo_guid(r["recordName"])] = url.replace("${f}", "thumb.jpeg")
+    return thumbs

@@ -19,6 +19,8 @@ dependencies = [
     "icalendar>=6",
     "recurring-ical-events>=3",
     "tzdata",
+    "opencv-python-headless>=4.9",   # face detection: which photos show people
+    "numpy",
 ]
 
 [project.optional-dependencies]

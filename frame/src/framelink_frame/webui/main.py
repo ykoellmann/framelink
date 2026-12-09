@@ -229,7 +229,7 @@ def api_filters():
     if request.method == "GET":
         return jsonify(cfg.filters.model_dump())
     body = request.get_json(force=True)
-    update = {k: body[k] for k in ("excluded_photos", "excluded_albums", "album_shares") if k in body}
+    update = {k: body[k] for k in ("excluded_photos", "excluded_albums", "album_shares", "people_share") if k in body}
     if update:
         try:
             updated = FiltersConfig.model_validate({**cfg.filters.model_dump(), **update})

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, String, Integer, DateTime
+from sqlalchemy import JSON, String, Integer, Float, DateTime
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -56,6 +56,17 @@ class CalendarSource(Base):
     last_fetched: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_ok: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class PhotoAnalysis(Base):
+    """What the face detection saw in one photo (the id is the frame's photo id)."""
+    __tablename__ = "photo_analysis"
+
+    guid: Mapped[str] = mapped_column(String, primary_key=True)
+    token: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    face_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    face_area: Mapped[float] = mapped_column(Float, nullable=False)   # share of the picture the largest face covers
+    analyzed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
 class Frame(Base):

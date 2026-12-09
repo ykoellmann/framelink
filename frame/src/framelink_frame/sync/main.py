@@ -30,7 +30,7 @@ from . import db
 from .cache import image_path, is_downloaded, save_queue, evict_stale_images, cache_size_mb
 from .icloud import fetch_album_photos, resolve_download_urls
 from .queue import build_queue, active_guids, needed_cache_size
-from .registry import fetch_albums
+from .registry import fetch_albums, fetch_photo_analysis
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +116,11 @@ def run_sync() -> None:
     max_slots  = max(1, cache_size // 2)
 
     all_photos = {p.guid: p for p in db.get_all_photos()}
+    if config.filters.people_share is not None:
+        areas = fetch_photo_analysis()
+        for guid, photo in all_photos.items():
+            photo.face_area = areas.get(guid)
+        log.info("Face analysis for %d of %d photo(s)", len(areas.keys() & all_photos.keys()), len(all_photos))
     history    = db.get_view_history()
 
     log.info(

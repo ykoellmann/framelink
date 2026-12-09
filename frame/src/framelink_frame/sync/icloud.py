@@ -74,6 +74,8 @@ class PhotoMeta:
     best_checksum: str | None = None
     # Filled in later by the downloader
     local_path: str | None = None
+    # Share of the picture the largest face covers, from the registry's face analysis. None = not analysed.
+    face_area: float | None = None
 
     @property
     def is_portrait(self) -> bool:

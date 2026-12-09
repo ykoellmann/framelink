@@ -16,6 +16,7 @@ from sqlalchemy import select
 from .calendar_ics import IcsError, fetch_ics, parse_ics
 from .config import settings
 from .database import AsyncSessionLocal
+from .analysis import analyze_album_safely
 from .icloud import fetch_album_metadata
 from .models import Album, CalendarSource
 
@@ -56,6 +57,7 @@ async def refresh_all_albums() -> None:
             await db.commit()
 
         ok += 1
+        await analyze_album_safely(album.token)   # new photos only; the rest is skipped
 
     log.info("refresh_all_albums: done — %d updated, %d failed", ok, fail)
 

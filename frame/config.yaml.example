@@ -48,6 +48,8 @@ filters:
   excluded_photos: []   # individual photo GUIDs to never show
   excluded_albums: []   # album tokens to disable entirely
   album_shares: {}      # album token -> percent of pictures shown, e.g. {"B0abc...": 20}; set it in the web UI
+  people_share: null    # percent of pictures that show people, e.g. 60; needs the face analysis on the registry
+  people_min_face_area: 0.02   # largest face must cover this share of the picture (selfies 5-15 %, crowds < 1 %)
 
 sync:
   auto: true
