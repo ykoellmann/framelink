@@ -19,7 +19,7 @@ Ideen und Entscheidungen, die noch nicht gebaut sind. Stand: 2026-12-12.
 | Idee | Stand | Notiz |
 |---|---|---|
 | **An diesem Tag** | gewünscht | Fotos vom heutigen Datum aus früheren Jahren bevorzugen, wie die Jahreszeiten-Gewichtung. Unten „vor 4 Jahren". Einstellbar in der Weboberfläche. |
-| **Wetter** | im Entwurf | Eine Zeile in der Kopfzeile der Kalender-Leiste oder eine kleine Vorschau. Kostenloser Dienst ohne Schlüssel (Open-Meteo), alle 30 Minuten, Ort der Eltern in der Config. Erst gestalten, dann bauen. |
+| **Wetter und Kopfbereich** | im Entwurf | Der obere Bereich der Leiste wird neu gedacht (Datum, Wetter, Uhr). Fünf Entwürfe im Artefakt „Framelink Zeitstrahl“, Vorschlag: Wetterspalte neben dem Datum und das Wetter der nächsten Tage klein am Zeilenende. Daten: kostenloser Dienst ohne Schlüssel (Open-Meteo), alle 30 Minuten, Ort der Eltern in der Config. Erst entscheiden, dann bauen. |
 | Uhr | gebaut | `overlay.clock`, ein Schalter in der Weboberfläche. |
 
 ## Personen
@@ -28,12 +28,12 @@ Ideen und Entscheidungen, die noch nicht gebaut sind. Stand: 2026-12-12.
 |---|---|---|
 | **Bestimmte Personen erkennen** | gemerkt | Phase 3 in `plan-people-share.md`. Biometrische Daten der Familie: nur auf centre, mit Einverständnis, löschbar. |
 
-## Überwachung
+## Überwachung (zurückgestellt, später)
 
 | Idee | Stand | Notiz |
 |---|---|---|
-| Tailscale auf dem Pi | läuft an | Fernzugriff per SSH. Speicherbedarf nach dem Einrichten messen. |
-| Uptime Kuma | läuft an | Prüft `GET /api/frames/health` der Registry. Der Pi muss dafür nichts Zusätzliches tun. |
+| **TODO: Tailscale auf dem Pi** | später | Installiert (1.106.5, der Dienst belegt etwa 27 MB), aber **nicht angemeldet**. Anmelden mit `sudo tailscale up --ssh --hostname=frame --accept-dns=false`, den Link im Browser freigeben, danach in der Tailscale-Verwaltung das Ablaufen des Schlüssels für „frame“ ausschalten. Danach Speicher nachmessen. Bis dahin kann der Dienst mit `sudo systemctl disable --now tailscaled` ruhen. |
+| **TODO: Uptime Kuma** | später | Die Abfrage `GET /api/frames/health?max_age_minutes=180` ist in Registry v0.5.1 (Tests grün, Image gebaut). Auf centre läuft noch 0.5.0: im Homelab-Repo `framelink/docker-compose.yml` den Tag auf `0.5.1` setzen. Monitor in Kuma: HTTP(s), URL `https://frame.koellmann.dev/api/frames/health?max_age_minutes=180`, Header `X-API-Key`, Intervall 5 Minuten, gültig ist Status 200. |
 
 ## Bewusst weggelassen
 
