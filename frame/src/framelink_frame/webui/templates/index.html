@@ -495,7 +495,7 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
 
   <!-- Zeitplan ──────────────────────────────────────────────────────────── -->
   <section class="page" data-page="settings/schedule" data-title="Zeitplan">
-    <p class="page-note">Der Rahmen zeigt nur in diesen Zeiten etwas an. Änderungen werden sofort gespeichert. Ein Zeitraum über Mitternacht zählt zu dem Tag, an dem er beginnt.</p>
+    <p class="page-note">Der Rahmen zeigt nur in diesen Zeiten etwas an. Ohne Zeitraum bleibt der Rahmen immer aus. Änderungen werden sofort gespeichert. Ein Zeitraum über Mitternacht zählt zu dem Tag, an dem er beginnt.</p>
     <div class="card">
       <div class="card-body">
         <div id="periodList"></div>
@@ -755,7 +755,7 @@ function loadSummaries() {
   safe(api("/api/config/overlay"), o => setSum("sumOverlay", `${o.enabled ? "Bildinfo an" : "Bildinfo aus"} · Uhr ${o.clock ? "an" : "aus"}`));
   safe(api("/api/config/schedule"), s => {
     const p = s.active_periods;
-    setSum("sumSchedule", !p.length ? "Immer an" : p[0].start + "–" + p[0].end + (p.length > 1 ? ` +${p.length - 1}` : ""));
+    setSum("sumSchedule", !p.length ? "Immer aus" : p[0].start + "–" + p[0].end + (p.length > 1 ? ` +${p.length - 1}` : ""));
   });
   safe(api("/api/weather"), w => setSum("sumWeather", w.enabled && w.place ? w.place : "Aus"));
   safe(api("/api/status"), s => setSum("sumSystem", `${s.cached_photos} Fotos · ${s.cache_size_mb} MB`));
