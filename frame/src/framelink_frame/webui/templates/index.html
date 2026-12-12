@@ -710,6 +710,24 @@ select:focus, input:focus {
       </div>
     </div>
 
+    <div class="section-label" style="margin-top:20px">Wetter</div>
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div>
+            <div class="row-label">Wetter in der Leiste</div>
+            <div class="row-sub" id="wxStatus">Vorhersage von Open-Meteo.com</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="wxEnabled"><span class="toggle-track"></span></label>
+        </div>
+        <div class="field">
+          <label for="wxPlace">Ort</label>
+          <input type="text" id="wxPlace" maxlength="80" autocomplete="off" placeholder="z. B. Hamburg">
+        </div>
+        <button class="btn btn-primary btn-block" id="wxSaveBtn">Ort speichern</button>
+      </div>
+    </div>
+
     <div class="section-label" style="margin-top:20px">Kalender hinzufügen</div>
     <div class="card">
       <div class="card-body">
@@ -1097,6 +1115,7 @@ async function loadCalendar() {
   document.getElementById("calWeeks").value     = c.horizon_weeks;
   document.getElementById("calEdge").value      = c.edge;
   document.getElementById("calMulti").checked   = c.multi_line;
+  loadWeather().catch(() => {});
 
   const n = c.ids.length;
   let status = n ? `${n} Kalender gewählt` : "Kein Kalender gewählt";
@@ -1131,6 +1150,21 @@ async function loadCalendar() {
     }).join("");
   }
 }
+
+async function loadWeather() {
+  const w = await api("/api/weather");
+  document.getElementById("wxEnabled").checked = w.enabled;
+  document.getElementById("wxPlace").value = w.place || "";
+  document.getElementById("wxStatus").textContent = w.latitude == null ? "Noch kein Ort gewählt" : "Vorhersage von Open-Meteo.com";
+}
+
+async function saveWeather(patch) {
+  const r = await api("/api/config/weather", { method: "POST", body: JSON.stringify(patch) });
+  toast(r.error ? "Fehler: " + r.error : "Gespeichert", r.error ? 3500 : 2200);
+  await loadWeather();
+}
+document.getElementById("wxEnabled").addEventListener("change", e => saveWeather({ enabled: e.target.checked }));
+document.getElementById("wxSaveBtn").addEventListener("click", () => saveWeather({ place: document.getElementById("wxPlace").value }));
 
 async function saveCalendarCfg(patch) {
   const r = await api("/api/config/calendar", { method: "POST", body: JSON.stringify(patch) });

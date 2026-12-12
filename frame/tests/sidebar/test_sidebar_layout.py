@@ -64,7 +64,7 @@ def test_deterministic(dens):
 def test_horizon_and_order_of_fallbacks():
     day = date(2026, 11, 21)
     four = make((1920, 1080), day, "empty", horizon=4)
-    assert (four.weeks, four.sc, four.one_line) == (4, 1.0, False)       # leer: alles passt, mehrzeilig
+    assert (four.weeks, four.one_line) == (4, False) and four.sc >= 1.0   # leer: alles passt, mehrzeilig, Schrift wächst
     two = make((1920, 1080), day, "empty", horizon=2)
     assert two.weeks == 2
     dense = make((1920, 1080), day, "full", horizon=4)

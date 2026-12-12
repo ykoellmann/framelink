@@ -19,7 +19,7 @@ Ideen und Entscheidungen, die noch nicht gebaut sind. Stand: 2026-12-12.
 | Idee | Stand | Notiz |
 |---|---|---|
 | **An diesem Tag** | gewünscht | Fotos vom heutigen Datum aus früheren Jahren bevorzugen, wie die Jahreszeiten-Gewichtung. Unten „vor 4 Jahren". Einstellbar in der Weboberfläche. |
-| **Wetter und Kopfbereich** | im Entwurf | Der obere Bereich der Leiste wird neu gedacht (Datum, Wetter, Uhr). Fünf Entwürfe im Artefakt „Framelink Zeitstrahl“, Vorschlag: Wetterspalte neben dem Datum und das Wetter der nächsten Tage klein am Zeilenende. Daten: kostenloser Dienst ohne Schlüssel (Open-Meteo), alle 30 Minuten, Ort der Eltern in der Config. Erst entscheiden, dann bauen. |
+| **Wetter und Kopfbereich** | gebaut (v0.6.0) | Tageszeilen (Symbol und Höchstwert am Zeilenende, danach „in N T.“), Heute-Zeile mit Zustand, Regen, Wind und Uhrzeit, Höhe stufenlos gefüllt, Rand überall 1,2 u. Daten von Open-Meteo, mit dem Kalender alle 30 Minuten, Ort in der Web-UI. Ohne Wetter bleibt die Uhr als Pille im Foto. |
 | Uhr | gebaut | `overlay.clock`, ein Schalter in der Weboberfläche. |
 
 ## Personen
