@@ -19,13 +19,13 @@ _CACHE: OrderedDict = OrderedDict()
 _MAX = 4
 
 
-def _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time):
+def _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time, countdown):
     digest = hashlib.sha1(json.dumps([entries, weather], sort_keys=True, default=str).encode()).hexdigest()
-    key = (today, digest, style, horizon, bool(multi_line), tuple(size), rows, bool(show_time))
+    key = (today, digest, style, horizon, bool(multi_line), tuple(size), rows, bool(show_time), bool(countdown))
     hit = _CACHE.get(key)
     if hit is None:
         layout = build_layout(build_data(entries, today, (weather or {}).get("days")), tuple(size), horizon,
-                              multi_line, rows, bool(show_time))
+                              multi_line, rows, bool(show_time), bool(countdown))
         hit = (paint(layout, THEMES[style]), layout)
         _CACHE[key] = hit
         while len(_CACHE) > _MAX:
@@ -36,17 +36,18 @@ def _get(entries, today, size, style, horizon, multi_line, rows, weather, show_t
 
 
 def render_sidebar(entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
-                   multi_line: bool = True, rows: str = "zebra", weather: dict | None = None, show_time: bool = False):
+                   multi_line: bool = True, rows: str = "zebra", weather: dict | None = None, show_time: bool = False,
+                   countdown: bool = False):
     """Leiste in `size` (Breite = 25 % des Bildschirms) als RGBA. Das Ergebnis wird gecacht; nicht verändern, nur kopieren.
     `weather` ist der Block "weather" aus calendar.json; mit `show_time` bleibt in der Heute-Zeile Platz für die Uhrzeit."""
-    return _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time)[0]
+    return _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time, countdown)[0]
 
 
 def time_tile(text: str, entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
-              multi_line: bool = True, rows: str = "zebra", weather: dict | None = None):
+              multi_line: bool = True, rows: str = "zebra", weather: dict | None = None, countdown: bool = False):
     """Die Uhrzeit für den reservierten Platz der Heute-Zeile: (RGBA-Kachel, (x, y)) in Leistenkoordinaten.
     None, wenn die Leiste keine Heute-Zeile mit Uhr hat. Die Kachel enthält nur die Ziffern."""
-    layout = _get(entries, today, size, style, horizon, multi_line, rows, weather, True)[1]
+    layout = _get(entries, today, size, style, horizon, multi_line, rows, weather, True, countdown)[1]
     s = layout.status
     if s is None or s.time_icon_x is None:
         return None

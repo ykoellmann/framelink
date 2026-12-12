@@ -52,6 +52,7 @@ class CalData:
     days: dict = field(default_factory=dict)   # date -> tuple[Item]
     spans: list = field(default_factory=list)  # nach (Start, Ende, Titel) sortiert
     weather: dict = field(default_factory=dict)  # date -> Wx; leer = Wetter aus oder keine Daten
+    countdown: bool = False   # "in N T." bei Tagen mit Terminen hinter der Vorhersage
 
     def items(self, d: date) -> tuple:
         return self.days.get(d, ())

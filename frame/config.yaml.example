@@ -68,6 +68,7 @@ calendar:
   style: dark           # dark | glass | light
   horizon_weeks: 4      # 2-4; fewer weeks are shown automatically if they do not fit
   multi_line: true      # up to 2 lines per day instead of 1 line + "+n"
+  countdown: false      # "in N T." for days with events beyond the weather forecast
   edge: softer          # photo edge toward free space: hard | soft | softer | mirror
 
 weather:                # forecast in the sidebar (Open-Meteo.com, free, no key); set the place in the web UI
