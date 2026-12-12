@@ -1,27 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
 <title>Framelink</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#faf8f5">
 <link rel="manifest" href="/manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 
 <style>
 /* ── Tokens ─────────────────────────────────────────────────────────── */
 :root {
-  --bg:           #faf8f5;
+  --bg:           #f7f4ef;
   --bg-card:      #ffffff;
-  --bg-sunken:    #f2ede6;
-  --bg-tint:      #fdf0e6;
-  --border:       #e8e0d5;
-  --border-soft:  #f0e8df;
+  --bg-sunken:    #f1ece5;
+  --border:       #e6dfd5;
+  --border-soft:  #efe9e0;
 
   --accent:       #f07840;
   --accent-dim:   #b85a2a;
   --accent-tint:  #fde8d8;
-  --accent-rail:  #f07840;
 
   --text:         #1c1712;
   --text-2:       #6b5f55;
@@ -31,53 +33,28 @@
   --danger:       #c44b3a;
   --danger-tint:  #fce8e6;
 
-  --tab-h:        62px;
+  --tab-h:        64px;
+  --head-h:       56px;
   --safe-b:       env(safe-area-inset-bottom, 0px);
-  --radius-sm:    8px;
-  --radius:       12px;
-  --radius-lg:    16px;
+  --radius-sm:    10px;
+  --radius:       16px;
+  --shadow:       0 1px 2px rgba(60,40,20,.04), 0 4px 14px rgba(60,40,20,.04);
 }
-
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg:           #141210;
-    --bg-card:      #1e1b17;
-    --bg-sunken:    #181510;
-    --bg-tint:      #231e18;
-    --border:       #2e2820;
-    --border-soft:  #252018;
-    --accent:       #f07840;
-    --accent-dim:   #ffa070;
-    --accent-tint:  #2e1e12;
-    --text:         #f0ece6;
-    --text-2:       #b0a090;
-    --text-3:       #706050;
-    --success:      #3ab070;
-    --danger:       #e05545;
-    --danger-tint:  #2e1510;
+    --bg: #12100e; --bg-card: #1c1916; --bg-sunken: #171410;
+    --border: #2d2822; --border-soft: #25201b;
+    --accent-dim: #ffa070; --accent-tint: #2e1e12;
+    --text: #f0ece6; --text-2: #b0a090; --text-3: #7d6e60;
+    --success: #3ab070; --danger: #e05545; --danger-tint: #2e1510;
+    --shadow: none;
   }
-}
-:root[data-theme="dark"] {
-  --bg:           #141210;
-  --bg-card:      #1e1b17;
-  --bg-sunken:    #181510;
-  --bg-tint:      #231e18;
-  --border:       #2e2820;
-  --border-soft:  #252018;
-  --accent:       #f07840;
-  --accent-dim:   #ffa070;
-  --accent-tint:  #2e1e12;
-  --text:         #f0ece6;
-  --text-2:       #b0a090;
-  --text-3:       #706050;
-  --success:      #3ab070;
-  --danger:       #e05545;
-  --danger-tint:  #2e1510;
 }
 
 /* ── Reset ──────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
+[hidden] { display: none !important; }
+button { font-family: inherit; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -85,447 +62,262 @@ body {
   font-size: 15px;
   line-height: 1.5;
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* ── Header ─────────────────────────────────────────────────────────── */
+/* ── Kopfzeile ──────────────────────────────────────────────────────── */
 .app-header {
-  background: var(--bg-card);
-  border-bottom: 1px solid var(--border);
-  padding: 14px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: sticky;
-  top: 0;
-  z-index: 50;
+  position: sticky; top: 0; z-index: 50;
+  height: var(--head-h);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid transparent;
+  transition: border-color .2s;
 }
-.app-header h1 {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text);
+.app-header.scrolled { border-bottom-color: var(--border); }
+.head-in {
+  max-width: 600px; margin: 0 auto; height: 100%;
+  padding: 0 12px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
 }
+.brand { font-weight: 800; font-size: 1.05rem; letter-spacing: -.02em; padding-left: 6px; }
+.back {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: none; border: none; color: var(--accent);
+  font-size: .95rem; font-weight: 600; cursor: pointer;
+  padding: 8px 8px 8px 0; margin-left: -4px; justify-self: start;
+}
+.back svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.head-title { font-weight: 700; font-size: .98rem; text-align: center; white-space: nowrap; }
 .status-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-3);
-  background: var(--bg-sunken);
-  padding: 4px 10px;
-  border-radius: 20px;
+  justify-self: end; display: flex; align-items: center; gap: 6px;
+  font-size: .72rem; font-weight: 600; color: var(--text-3);
+  background: var(--bg-card); border: 1px solid var(--border);
+  padding: 4px 10px; border-radius: 20px;
 }
-.status-dot {
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--text-3);
-  flex-shrink: 0;
-  transition: background .3s;
-}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); transition: background .3s; }
 .status-dot.online { background: var(--success); }
 
-/* ── Content ────────────────────────────────────────────────────────── */
+/* ── Inhalt ─────────────────────────────────────────────────────────── */
 main {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px 16px calc(var(--tab-h) + var(--safe-b) + 16px);
-  max-width: 540px;
-  margin: 0 auto;
-  width: 100%;
+  max-width: 600px; margin: 0 auto; width: 100%;
+  padding: 4px 16px calc(var(--tab-h) + var(--safe-b) + 28px);
 }
+.page { display: none; }
+.page.active { display: block; animation: in .22s ease-out; }
+.page.back-in.active { animation-name: in-back; }
+@keyframes in      { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes in-back { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .page.active { animation: none; } }
 
-/* ── Tabs ────────────────────────────────────────────────────────────── */
-.tab { display: none; }
-.tab.active { display: block; }
+.big-title { font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15; margin: 6px 2px 18px; }
+.page-note { font-size: .8rem; color: var(--text-3); margin: -4px 4px 14px; }
 
-/* ── Nav ─────────────────────────────────────────────────────────────── */
+/* ── Navigation unten ───────────────────────────────────────────────── */
 .app-nav {
-  background: var(--bg-card);
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+  background: color-mix(in srgb, var(--bg-card) 90%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
-  display: flex;
-  position: fixed;
-  bottom: 0; left: 0; right: 0;
   padding-bottom: var(--safe-b);
-  z-index: 50;
 }
+.nav-in { max-width: 600px; margin: 0 auto; display: flex; }
 .nav-btn {
-  flex: 1;
-  background: none;
-  border: none;
-  color: var(--text-3);
-  padding: 10px 4px 8px;
-  font-size: 0.68rem;
-  font-family: inherit;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  flex: 1; background: none; border: none; color: var(--text-3);
+  padding: 9px 4px 8px; font-size: .7rem; font-weight: 600; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
   transition: color .15s;
-  text-transform: uppercase;
 }
-.nav-btn svg {
-  width: 20px; height: 20px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
+.nav-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .nav-btn.active { color: var(--accent); }
 
-/* ── Section label ───────────────────────────────────────────────────── */
+/* ── Gruppen und Karten ─────────────────────────────────────────────── */
 .section-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
-  margin-bottom: 10px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-3); margin: 22px 6px 8px;
 }
-
-/* ── Cards ───────────────────────────────────────────────────────────── */
+.section-label:first-child { margin-top: 0; }
 .card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 12px;
-  overflow: hidden;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; box-shadow: var(--shadow);
 }
 .card-body { padding: 16px; }
+.card-body.tight { padding-top: 4px; padding-bottom: 4px; }
 
-/* ── Now Playing ─────────────────────────────────────────────────────── */
-.now-playing {
-  border-left: 3px solid var(--accent-rail);
-  border-radius: 0 var(--radius) var(--radius) 0;
+/* Einstellungs-Übersicht: Zeilen mit Symbol, Wert und Pfeil */
+.menu-row {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  padding: 12px 14px; background: none; border: none; text-align: left;
+  color: var(--text); cursor: pointer; position: relative; transition: background .12s;
 }
-.np-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 6px;
+.menu-row + .menu-row::before {
+  content: ""; position: absolute; top: 0; left: 62px; right: 0; border-top: 1px solid var(--border-soft);
 }
-.np-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text);
-  margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.menu-row:active { background: var(--bg-sunken); }
+.tile {
+  width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; color: #fff;
 }
-.np-meta {
-  font-size: 0.8rem;
-  color: var(--text-2);
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
+.tile svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.t-orange { background: #f07840; } .t-teal { background: #1fa39a; } .t-blue { background: #4a8ef0; }
+.t-violet { background: #8d6bf0; } .t-rose { background: #e2578f; } .t-gray { background: #8a8179; } .t-green { background: #3aa76d; }
+.menu-main { flex: 1; min-width: 0; }
+.menu-title { font-weight: 600; font-size: .95rem; }
+.menu-val { font-size: .8rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chev { width: 16px; height: 16px; stroke: var(--text-3); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; opacity: .7; }
+
+/* ── Jetzt angezeigt ────────────────────────────────────────────────── */
+.now-playing { position: relative; }
+.now-playing::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+.np-label { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.np-title { font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-meta { font-size: .82rem; color: var(--text-2); display: flex; gap: 8px; flex-wrap: wrap; }
 .np-meta span::before { content: "·"; margin-right: 8px; }
 .np-meta span:first-child::before { content: none; }
 
-/* ── Remote buttons ─────────────────────────────────────────────────── */
-.remote-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
+/* ── Fernbedienung ──────────────────────────────────────────────────── */
+.remote-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .remote-row.full { grid-template-columns: 1fr; }
-
 .ctrl-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border);
-  background: var(--bg-card);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background .12s, border-color .12s, opacity .12s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 15px 16px; border-radius: 12px; border: 1.5px solid var(--border);
+  background: var(--bg-card); color: var(--text); font-size: .88rem; font-weight: 600;
+  cursor: pointer; transition: transform .08s, opacity .12s;
 }
-.ctrl-btn svg {
-  width: 18px; height: 18px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
-.ctrl-btn:active { opacity: .7; }
-.ctrl-btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.ctrl-btn.danger {
-  background: var(--danger-tint);
-  border-color: var(--danger);
-  color: var(--danger);
-}
-.ctrl-btn.active-state {
-  background: var(--accent-tint);
-  border-color: var(--accent);
-  color: var(--accent);
-}
+.ctrl-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ctrl-btn:active { transform: scale(.98); opacity: .8; }
+.ctrl-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ctrl-btn.danger { background: var(--danger-tint); border-color: transparent; color: var(--danger); }
+.ctrl-btn.active-state { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
 
-/* ── Rows (settings) ─────────────────────────────────────────────────── */
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-soft);
-}
+/* ── Zeilen mit Schalter ────────────────────────────────────────────── */
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border-soft); }
 .row:last-child { border-bottom: none; }
-.row-label { font-size: 0.9rem; font-weight: 500; color: var(--text); }
-.row-sub { font-size: 0.78rem; color: var(--text-3); margin-top: 1px; }
+.row:first-child { padding-top: 0; }
+.row:last-child { padding-bottom: 0; }
+.row-label { font-size: .92rem; font-weight: 500; }
+.row-sub { font-size: .78rem; color: var(--text-3); margin-top: 1px; }
 
-/* ── Toggle ──────────────────────────────────────────────────────────── */
-.toggle { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+.toggle { position: relative; width: 46px; height: 28px; flex-shrink: 0; }
 .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
-.toggle-track {
-  position: absolute; inset: 0;
-  background: var(--border);
-  border-radius: 24px;
-  cursor: pointer;
-  transition: background .2s;
-}
+.toggle-track { position: absolute; inset: 0; background: var(--border); border-radius: 28px; cursor: pointer; transition: background .2s; }
 .toggle-track::before {
-  content: "";
-  position: absolute;
-  width: 18px; height: 18px;
-  left: 3px; top: 3px;
-  background: #fff;
-  border-radius: 50%;
-  transition: transform .2s;
-  box-shadow: 0 1px 3px rgba(0,0,0,.15);
+  content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+  background: #fff; border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2);
 }
 .toggle input:checked + .toggle-track { background: var(--accent); }
 .toggle input:checked + .toggle-track::before { transform: translateX(18px); }
+.toggle input:focus-visible + .toggle-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ── Stats ───────────────────────────────────────────────────────────── */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.stat-cell {
-  background: var(--bg-sunken);
-  border-radius: var(--radius-sm);
-  padding: 12px 10px;
-  text-align: center;
-}
-.stat-val {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-.stat-lbl {
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-3);
-  margin-top: 2px;
-}
+/* ── Kennzahlen ─────────────────────────────────────────────────────── */
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.stat-cell { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 10px; text-align: center; box-shadow: var(--shadow); }
+.stat-val { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.stat-lbl { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin-top: 2px; }
 
-/* ── Albums ──────────────────────────────────────────────────────────── */
-.album-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border-soft);
-}
+/* ── Alben ──────────────────────────────────────────────────────────── */
+.album-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-soft); }
 .album-row:last-child { border-bottom: none; }
-.share-select { margin-left: 6px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--card); color: var(--text); font: inherit; }
-.album-icon {
-  width: 40px; height: 40px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-tint);
-  display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0;
-}
-.album-icon svg {
-  width: 18px; height: 18px;
-  stroke: var(--accent);
-  fill: none;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.album-name { font-weight: 600; font-size: 0.9rem; }
-.album-meta { font-size: 0.78rem; color: var(--text-3); margin-top: 2px; }
-.album-count {
-  margin-left: auto;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
+.share-select { margin-left: 6px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-sunken); color: var(--text); font: inherit; font-size: .8rem; }
+.album-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--accent-tint); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.album-icon svg { width: 18px; height: 18px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.album-name { font-weight: 600; font-size: .92rem; }
+.album-meta { font-size: .78rem; color: var(--text-3); margin-top: 2px; }
 
-/* ── Form controls ───────────────────────────────────────────────────── */
-.field { margin-bottom: 14px; }
-.field label {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-2);
-  margin-bottom: 5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
+/* ── Formulare ──────────────────────────────────────────────────────── */
+.field { margin-bottom: 16px; }
+.field:last-child { margin-bottom: 0; }
+.field label { display: block; font-size: .72rem; font-weight: 700; color: var(--text-3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .07em; }
 select, input[type="number"], input[type="time"], input[type="text"], input[type="url"] {
-  width: 100%;
-  background: var(--bg-sunken);
-  color: var(--text);
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 9px 12px;
-  font-family: inherit;
-  font-size: 0.9rem;
-  appearance: none;
-  -webkit-appearance: none;
+  width: 100%; background: var(--bg-sunken); color: var(--text);
+  border: 1.5px solid transparent; border-radius: var(--radius-sm);
+  padding: 10px 12px; font-family: inherit; font-size: .92rem; appearance: none; -webkit-appearance: none;
 }
-select:focus, input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
-}
+select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a8f85' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+select:focus, input:focus { outline: none; border-color: var(--accent); background-color: var(--bg-card); }
+.field input[type="color"] { width: 44px; height: 34px; padding: 0; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: none; }
 
-/* ── Buttons ─────────────────────────────────────────────────────────── */
+/* Segmente: ersetzt kleine Auswahllisten */
+.seg { display: flex; background: var(--bg-sunken); border-radius: 11px; padding: 3px; gap: 2px; }
+.seg button {
+  flex: 1; min-width: 0; border: none; background: none; color: var(--text-2);
+  font-size: .82rem; font-weight: 600; padding: 8px 4px; border-radius: 8px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, color .15s;
+}
+.seg button[aria-pressed="true"] { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 10px 18px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid transparent;
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity .12s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 12px 18px; border-radius: 12px; border: 1.5px solid transparent;
+  font-size: .9rem; font-weight: 600; cursor: pointer; transition: transform .08s, opacity .12s;
 }
-.btn:active { opacity: .75; }
-.btn svg {
-  width: 16px; height: 16px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
+.btn:active { transform: scale(.98); opacity: .8; }
+.btn:disabled { opacity: .5; }
+.btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn-primary { background: var(--accent); color: #fff; }
 .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
-.btn-block { width: 100%; margin-top: 10px; }
+.btn-block { width: 100%; margin-top: 12px; }
 
-/* ── Period row ──────────────────────────────────────────────────────── */
-.period-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.period-sep { color: var(--text-3); font-size: 0.85rem; text-align: center; }
-.day-row { display: flex; gap: 4px; margin: -2px 0 16px; }
-.day { flex: 1; min-width: 0; padding: 7px 0; border: 1px solid var(--border); border-radius: 6px;
-  background: transparent; color: var(--text-3); font: inherit; font-size: .8rem; cursor: pointer; }
-.day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-.period-del {
-  width: 32px; height: 32px;
-  border-radius: 6px;
-  background: var(--danger-tint);
-  border: none;
-  color: var(--danger);
-  font-size: 1rem;
-  cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-}
+/* ── Zeitplan ───────────────────────────────────────────────────────── */
+.period-row { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center; margin-bottom: 10px; }
+.period-sep { color: var(--text-3); font-size: .85rem; text-align: center; }
+.day-row { display: flex; gap: 4px; margin: 0 0 18px; }
+.day { flex: 1; min-width: 0; padding: 8px 0; border: none; border-radius: 8px; background: var(--bg-sunken); color: var(--text-3); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.day[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.period-del { width: 34px; height: 34px; border-radius: 9px; background: var(--danger-tint); border: none; color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 
-/* ── Calendar ────────────────────────────────────────────────────────── */
+/* ── Kalenderliste ──────────────────────────────────────────────────── */
 .cal-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-soft); }
 .cal-row:last-child { border-bottom: none; }
 .cal-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--text-3); }
 .cal-main { flex: 1; min-width: 0; }
-.cal-name { font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-meta { font-size: 0.78rem; color: var(--text-3); margin-top: 2px; overflow-wrap: anywhere; }
+.cal-name { font-weight: 600; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-meta { font-size: .78rem; color: var(--text-3); margin-top: 2px; overflow-wrap: anywhere; }
 .cal-meta.err { color: var(--danger); }
-.cal-del {
-  width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 6px;
-  background: var(--danger-tint); color: var(--danger); cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-}
-.cal-note { font-size: 0.78rem; color: var(--text-3); padding: 12px 0; }
+.cal-del { width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 8px; background: var(--danger-tint); color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.cal-note { font-size: .8rem; color: var(--text-3); padding: 12px 0; }
 .cal-note.err { color: var(--danger); }
-.field input[type="text"], .field input[type="url"] { width: 100%; }
-.field input[type="color"] { width: 44px; height: 34px; padding: 0; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: none; }
 
-/* ── Toast ───────────────────────────────────────────────────────────── */
+/* ── Meldung ────────────────────────────────────────────────────────── */
 .toast {
-  position: fixed;
-  bottom: calc(var(--tab-h) + var(--safe-b) + 16px);
-  left: 50%; transform: translateX(-50%) translateY(12px);
-  background: var(--text);
-  color: var(--bg);
-  padding: 9px 20px;
-  border-radius: 20px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  opacity: 0;
-  transition: opacity .2s, transform .2s;
-  pointer-events: none;
-  white-space: nowrap;
-  z-index: 200;
+  position: fixed; bottom: calc(var(--tab-h) + var(--safe-b) + 16px); left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: var(--text); color: var(--bg); padding: 10px 20px; border-radius: 22px;
+  font-size: .84rem; font-weight: 600; opacity: 0; transition: opacity .2s, transform .2s;
+  pointer-events: none; white-space: nowrap; z-index: 200; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.divider { height: 1px; background: var(--border-soft); margin: 14px 0; }
 
-/* ── Divider ─────────────────────────────────────────────────────────── */
-.divider {
-  height: 1px;
-  background: var(--border);
-  margin: 14px 0;
+@media (min-width: 700px) {
+  main { padding-top: 14px; }
+  .big-title { font-size: 2.1rem; }
 }
 </style>
+</head>
+<body>
 
 <!-- ═══ MARKUP ══════════════════════════════════════════════════════════ -->
 
-<header class="app-header">
-  <h1>Framelink</h1>
-  <div class="status-pill">
-    <span class="status-dot" id="statusDot"></span>
-    <span id="statusText">Verbinden…</span>
+<header class="app-header" id="appHeader">
+  <div class="head-in">
+    <div style="justify-self:start">
+      <span class="brand" id="brand">Framelink</span>
+      <button class="back" id="backBtn" hidden>
+        <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg><span id="backLabel">Einstellungen</span>
+      </button>
+    </div>
+    <div class="head-title" id="headTitle"></div>
+    <div class="status-pill"><span class="status-dot" id="statusDot"></span><span id="statusText">Verbinden…</span></div>
   </div>
 </header>
 
 <main>
 
-  <!-- Remote ─────────────────────────────────────────────────────────── -->
-  <div class="tab active" id="tab-remote">
+  <!-- Steuerung ───────────────────────────────────────────────────────── -->
+  <section class="page" data-page="remote" data-title="Steuerung">
+    <h1 class="big-title">Steuerung</h1>
 
     <div class="section-label">Gerade angezeigt</div>
     <div class="card now-playing">
@@ -536,7 +328,7 @@ select:focus, input:focus {
       </div>
     </div>
 
-    <div class="section-label" style="margin-top:20px">Steuerung</div>
+    <div class="section-label">Fernbedienung</div>
     <div class="card">
       <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
         <div class="remote-row">
@@ -557,185 +349,227 @@ select:focus, input:focus {
         </div>
       </div>
     </div>
+  </section>
 
-  </div>
+  <!-- Einstellungen: Übersicht ────────────────────────────────────────── -->
+  <section class="page" data-page="settings" data-title="Einstellungen">
+    <h1 class="big-title">Einstellungen</h1>
 
-  <!-- Anzeige ─────────────────────────────────────────────────────────── -->
-  <div class="tab" id="tab-display">
-
-    <div class="section-label">Overlay</div>
+    <div class="section-label">Fotos</div>
     <div class="card">
-      <div class="card-body">
-        <div class="row">
-          <div><div class="row-label">Overlay anzeigen</div></div>
-          <label class="toggle"><input type="checkbox" id="overlayEnabled" onchange="saveOverlay()"><span class="toggle-track"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-label">Album-Name</div></div>
-          <label class="toggle"><input type="checkbox" id="fieldAlbum" onchange="saveOverlay()"><span class="toggle-track"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-label">Person</div></div>
-          <label class="toggle"><input type="checkbox" id="fieldOwner" onchange="saveOverlay()"><span class="toggle-track"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-label">Datum</div></div>
-          <label class="toggle"><input type="checkbox" id="fieldDate" onchange="saveOverlay()"><span class="toggle-track"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-label">Ort</div></div>
-          <label class="toggle"><input type="checkbox" id="fieldLocation" onchange="saveOverlay()"><span class="toggle-track"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-label">Uhr</div></div>
-          <label class="toggle"><input type="checkbox" id="overlayClock" onchange="saveOverlay()"><span class="toggle-track"></span></label>
-        </div>
-        <div class="row">
-          <div><div class="row-label">Position</div></div>
-          <select id="overlayPosition" onchange="saveOverlay()" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 10px;font-size:.9rem">
-            <option value="bottom">Unten</option>
-            <option value="top">Oben</option>
-          </select>
-        </div>
-      </div>
+      <button class="menu-row" data-go="settings/albums">
+        <span class="tile t-orange"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Alben</div><div class="menu-val" id="sumAlbums">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="menu-row" data-go="settings/rotation">
+        <span class="tile t-blue"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Bildwechsel</div><div class="menu-val" id="sumRotation">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
     </div>
 
-    <div class="section-label" style="margin-top:20px">Bildwechsel</div>
+    <div class="section-label">Anzeige</div>
+    <div class="card">
+      <button class="menu-row" data-go="settings/overlay">
+        <span class="tile t-violet"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2.5"/><line x1="6" y1="14" x2="14" y2="14"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Bildinfo und Uhr</div><div class="menu-val" id="sumOverlay">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="menu-row" data-go="settings/schedule">
+        <span class="tile t-teal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Zeitplan</div><div class="menu-val" id="sumSchedule">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+    </div>
+
+    <div class="section-label">Kalender</div>
+    <div class="card">
+      <button class="menu-row" data-go="settings/sidebar">
+        <span class="tile t-rose"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><line x1="15" y1="3" x2="15" y2="21"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Kalenderleiste</div><div class="menu-val" id="sumSidebar">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="menu-row" data-go="settings/calendars">
+        <span class="tile t-green"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><line x1="16" y1="2.5" x2="16" y2="6.5"/><line x1="8" y1="2.5" x2="8" y2="6.5"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Kalender</div><div class="menu-val" id="sumCalendars">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+      <button class="menu-row" data-go="settings/weather">
+        <span class="tile t-blue"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Wetter</div><div class="menu-val" id="sumWeather">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+    </div>
+
+    <div class="section-label">Gerät</div>
+    <div class="card">
+      <button class="menu-row" data-go="settings/system">
+        <span class="tile t-gray"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>
+        <span class="menu-main"><div class="menu-title">System und Sync</div><div class="menu-val" id="sumSystem">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Alben ─────────────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/albums" data-title="Alben">
+    <div class="card">
+      <div class="card-body tight" id="albumList"><div style="color:var(--text-3);padding:12px 0">Wird geladen…</div></div>
+    </div>
+  </section>
+
+  <!-- Bildwechsel ───────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/rotation" data-title="Bildwechsel">
     <div class="card">
       <div class="card-body">
         <div class="field">
-          <label>Intervall (Minuten)</label>
-          <input type="number" id="rotInterval" min="1" max="120" onchange="saveDisplay()">
+          <label for="rotInterval">Intervall in Minuten</label>
+          <input type="number" id="rotInterval" min="1" max="120" inputmode="numeric" onchange="saveDisplay()">
         </div>
         <div class="field">
           <label>Reihenfolge</label>
-          <select id="rotOrder" onchange="saveDisplay()">
+          <select id="rotOrder" data-seg onchange="saveDisplay()">
             <option value="random">Zufällig</option>
-            <option value="chronological">Chronologisch</option>
+            <option value="chronological">Nach Datum</option>
             <option value="album_grouped">Nach Album</option>
           </select>
         </div>
-        <div class="field" style="margin-bottom:0">
+        <div class="field">
           <label>Übergang</label>
-          <select id="transStyle" onchange="saveDisplay()">
+          <select id="transStyle" data-seg onchange="saveDisplay()">
             <option value="fade">Überblenden</option>
             <option value="cut">Schnitt</option>
           </select>
         </div>
       </div>
     </div>
+  </section>
 
-  </div>
-
-  <!-- Alben ─────────────────────────────────────────────────────────── -->
-  <div class="tab" id="tab-albums">
-    <div class="section-label">Registrierte Alben</div>
-    <div class="card">
-      <div class="card-body" id="albumList" style="padding-top:4px;padding-bottom:4px">
-        <div style="color:var(--text-3);padding:12px 0">Wird geladen…</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Zeitplan ─────────────────────────────────────────────────────── -->
-  <div class="tab" id="tab-schedule">
-    <div class="section-label">Aktive Zeiten</div>
-    <div class="card">
-      <div class="card-body">
-        <div id="periodList"></div>
-        <div class="divider"></div>
-        <button class="btn btn-outline btn-block" onclick="addPeriod()">
-          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Zeitraum hinzufügen
-        </button>
-        <p class="period-sep" style="margin-top:10px">Änderungen werden sofort gespeichert. Ein Zeitraum über Mitternacht zählt zu dem Tag, an dem er beginnt.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Kalender ───────────────────────────────────────────────────────── -->
-  <div class="tab" id="tab-calendar">
+  <!-- Bildinfo und Uhr ──────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/overlay" data-title="Bildinfo und Uhr">
     <div class="card">
       <div class="card-body">
         <div class="row">
-          <div>
-            <div class="row-label">Kalender anzeigen</div>
-            <div class="row-sub" id="calStatus">Wird geladen…</div>
-          </div>
+          <div><div class="row-label">Bildinfo anzeigen</div><div class="row-sub">Zeile mit Angaben zum Foto</div></div>
+          <label class="toggle"><input type="checkbox" id="overlayEnabled" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-label">Albumname</div>
+          <label class="toggle"><input type="checkbox" id="fieldAlbum" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-label">Person</div>
+          <label class="toggle"><input type="checkbox" id="fieldOwner" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-label">Datum</div>
+          <label class="toggle"><input type="checkbox" id="fieldDate" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-label">Ort</div>
+          <label class="toggle"><input type="checkbox" id="fieldLocation" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="field">
+          <label>Position der Bildinfo</label>
+          <select id="overlayPosition" data-seg onchange="saveOverlay()">
+            <option value="bottom">Unten</option>
+            <option value="top">Oben</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div><div class="row-label">Uhr</div><div class="row-sub">Mit Wetter in der Kalenderleiste, sonst oben rechts im Foto</div></div>
+          <label class="toggle"><input type="checkbox" id="overlayClock" onchange="saveOverlay()"><span class="toggle-track"></span></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Zeitplan ──────────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/schedule" data-title="Zeitplan">
+    <p class="page-note">Der Rahmen zeigt nur in diesen Zeiten etwas an. Änderungen werden sofort gespeichert. Ein Zeitraum über Mitternacht zählt zu dem Tag, an dem er beginnt.</p>
+    <div class="card">
+      <div class="card-body">
+        <div id="periodList"></div>
+        <button class="btn btn-outline btn-block" style="margin-top:0" onclick="addPeriod()">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Zeitraum hinzufügen
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Kalenderleiste ────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/sidebar" data-title="Kalenderleiste">
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div><div class="row-label">Leiste anzeigen</div><div class="row-sub">Ein Viertel des Bildschirms neben dem Foto</div></div>
           <label class="toggle"><input type="checkbox" id="calEnabled" data-cfg="enabled"><span class="toggle-track"></span></label>
         </div>
       </div>
     </div>
 
-    <div class="section-label" style="margin-top:20px">Kalender</div>
-    <div class="card">
-      <div class="card-body" id="calList" style="padding-top:4px;padding-bottom:4px"></div>
-    </div>
-
-    <div class="section-label" style="margin-top:20px">Darstellung</div>
+    <div class="section-label">Aussehen</div>
     <div class="card">
       <div class="card-body">
         <div class="field">
-          <label for="calStyle">Stil</label>
-          <select id="calStyle" data-cfg="style">
+          <label>Stil</label>
+          <select id="calStyle" data-seg data-cfg="style">
             <option value="dark">Dunkel</option>
             <option value="glass">Glas</option>
             <option value="light">Hell</option>
           </select>
         </div>
         <div class="field">
-          <label for="calWeeks">Wochen</label>
-          <select id="calWeeks" data-cfg="horizon_weeks">
+          <label>Wochen</label>
+          <select id="calWeeks" data-seg data-cfg="horizon_weeks">
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
           </select>
         </div>
         <div class="field">
-          <label for="calEdge">Fotorand</label>
-          <select id="calEdge" data-cfg="edge">
+          <label>Fotorand</label>
+          <select id="calEdge" data-seg data-cfg="edge">
             <option value="hard">Hart</option>
             <option value="soft">Weich</option>
             <option value="softer">Weicher</option>
             <option value="mirror">Spiegel</option>
           </select>
         </div>
+      </div>
+    </div>
+
+    <div class="section-label">Termine</div>
+    <div class="card">
+      <div class="card-body">
         <div class="row">
-          <div>
-            <div class="row-label">Mehrzeilig</div>
-            <div class="row-sub">Bis zu zwei Einträge pro Tag</div>
-          </div>
+          <div><div class="row-label">Mehrzeilig</div><div class="row-sub">Bis zu zwei Einträge pro Tag</div></div>
           <label class="toggle"><input type="checkbox" id="calMulti" data-cfg="multi_line"><span class="toggle-track"></span></label>
         </div>
-        <div class="row" style="padding-bottom:0">
-          <div>
-            <div class="row-label">„in N T.“</div>
-            <div class="row-sub">Tage bis zum Termin, wenn es kein Wetter mehr gibt</div>
-          </div>
+        <div class="row">
+          <div><div class="row-label">„in N T.“</div><div class="row-sub">Tage bis zum Termin, wenn es kein Wetter mehr gibt</div></div>
           <label class="toggle"><input type="checkbox" id="calCountdown" data-cfg="countdown"><span class="toggle-track"></span></label>
         </div>
       </div>
     </div>
+  </section>
 
-    <div class="section-label" style="margin-top:20px">Wetter</div>
-    <div class="card">
-      <div class="card-body">
-        <div class="row">
-          <div>
-            <div class="row-label">Wetter in der Leiste</div>
-            <div class="row-sub" id="wxStatus">Vorhersage von Open-Meteo.com</div>
-          </div>
-          <label class="toggle"><input type="checkbox" id="wxEnabled"><span class="toggle-track"></span></label>
-        </div>
-        <div class="field">
-          <label for="wxPlace">Ort</label>
-          <input type="text" id="wxPlace" maxlength="80" autocomplete="off" placeholder="z. B. Hamburg">
-        </div>
-        <button class="btn btn-primary btn-block" id="wxSaveBtn">Ort speichern</button>
-      </div>
-    </div>
+  <!-- Kalender ──────────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/calendars" data-title="Kalender">
+    <p class="page-note" id="calStatus">Wird geladen…</p>
+    <div class="card"><div class="card-body tight" id="calList"></div></div>
 
-    <div class="section-label" style="margin-top:20px">Kalender hinzufügen</div>
+    <div class="section-label">Kalender hinzufügen</div>
     <div class="card">
       <div class="card-body">
         <div class="field">
@@ -768,11 +602,31 @@ select:focus, input:focus {
         <button class="btn btn-primary btn-block" id="calAddBtn" data-action="add">Hinzufügen</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- System ─────────────────────────────────────────────────────────── -->
-  <div class="tab" id="tab-system">
-    <div class="section-label">Cache</div>
+  <!-- Wetter ────────────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/weather" data-title="Wetter">
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div><div class="row-label">Wetter in der Kalenderleiste</div><div class="row-sub" id="wxStatus">Vorhersage von Open-Meteo.com</div></div>
+          <label class="toggle"><input type="checkbox" id="wxEnabled"><span class="toggle-track"></span></label>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="field">
+          <label for="wxPlace">Ort</label>
+          <input type="text" id="wxPlace" maxlength="80" autocomplete="off" placeholder="z. B. Hamburg">
+        </div>
+        <button class="btn btn-primary btn-block" style="margin-top:0" id="wxSaveBtn">Ort speichern</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- System ────────────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/system" data-title="System und Sync">
     <div class="stats-grid">
       <div class="stat-cell"><div class="stat-val" id="statSlots">–</div><div class="stat-lbl">Slots</div></div>
       <div class="stat-cell"><div class="stat-val" id="statPhotos">–</div><div class="stat-lbl">Fotos</div></div>
@@ -786,35 +640,21 @@ select:focus, input:focus {
         </button>
       </div>
     </div>
-  </div>
+  </section>
 
 </main>
 
 <nav class="app-nav">
-  <button class="nav-btn active" onclick="showTab('remote',this)">
-    <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 2v5M8 2v5M12 12v4M10 14h4"/></svg>
-    Remote
-  </button>
-  <button class="nav-btn" onclick="showTab('display',this)">
-    <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-    Anzeige
-  </button>
-  <button class="nav-btn" onclick="showTab('albums',this)">
-    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-    Alben
-  </button>
-  <button class="nav-btn" onclick="showTab('schedule',this)">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-    Zeitplan
-  </button>
-  <button class="nav-btn" onclick="showTab('calendar',this)">
-    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-    Kalender
-  </button>
-  <button class="nav-btn" onclick="showTab('system',this)">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 4.93 19.07M4.93 4.93a10 10 0 0 0 14.14 14.14"/></svg>
-    System
-  </button>
+  <div class="nav-in">
+    <button class="nav-btn" data-tab="remote">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor"/></svg>
+      Steuerung
+    </button>
+    <button class="nav-btn" data-tab="settings">
+      <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2.2" fill="var(--bg-card)"/><circle cx="15" cy="12" r="2.2" fill="var(--bg-card)"/><circle cx="8" cy="18" r="2.2" fill="var(--bg-card)"/></svg>
+      Einstellungen
+    </button>
+  </div>
 </nav>
 
 <div class="toast" id="toast"></div>
@@ -838,17 +678,92 @@ function toast(msg, dur = 2200) {
   _toastTimer = setTimeout(() => el.classList.remove("show"), dur);
 }
 
-// ── Navigation ───────────────────────────────────────────────────────
-function showTab(name, btn) {
-  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById("tab-" + name).classList.add("active");
-  btn.classList.add("active");
-  if (name === "albums")   loadAlbums();
-  if (name === "system")   loadStatus();
-  if (name === "display")  loadDisplayConfig();
-  if (name === "schedule") loadSchedule();
-  if (name === "calendar") loadCalendar();
+// ── Segmente: kleine Auswahllisten als Schalterleiste ────────────────
+function syncSegs() {
+  document.querySelectorAll("select[data-seg]").forEach(sel => {
+    sel._seg?.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === sel.value)));
+  });
+}
+document.querySelectorAll("select[data-seg]").forEach(sel => {
+  const box = document.createElement("div");
+  box.className = "seg";
+  [...sel.options].forEach(o => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = o.text; b.dataset.v = o.value;
+    b.onclick = () => {
+      if (sel.value === o.value) return;
+      sel.value = o.value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      syncSegs();
+    };
+    box.appendChild(b);
+  });
+  sel.after(box); sel.hidden = true; sel._seg = box;
+});
+
+// ── Navigation: #remote, #settings, #settings/<seite> ───────────────
+const LOADERS = {
+  "settings":           () => loadSummaries(),
+  "settings/albums":    () => loadAlbums(),
+  "settings/rotation":  () => loadDisplayConfig(),
+  "settings/overlay":   () => loadDisplayConfig(),
+  "settings/schedule":  () => loadSchedule(),
+  "settings/sidebar":   () => loadCalendar(),
+  "settings/calendars": () => loadCalendar(),
+  "settings/weather":   () => loadWeather(),
+  "settings/system":    () => loadStatus(),
+};
+let _page = null;
+
+function route() {
+  let name = location.hash.replace(/^#\/?/, "") || "remote";
+  const el = document.querySelector(`.page[data-page="${CSS.escape(name)}"]`);
+  if (!el) { name = "remote"; }
+  const page = document.querySelector(`.page[data-page="${CSS.escape(name)}"]`);
+  const deeper = _page !== null && name.split("/").length < _page.split("/").length;
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active", "back-in"));
+  page.classList.add("active");
+  if (deeper) page.classList.add("back-in");
+  const sub = name.includes("/");
+  const tab = name.split("/")[0];
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.getElementById("brand").hidden = sub;
+  document.getElementById("backBtn").hidden = !sub;
+  document.getElementById("headTitle").textContent = sub ? page.dataset.title : "";
+  document.querySelector(".status-pill").hidden = sub;
+  window.scrollTo(0, 0);
+  _page = name;
+  LOADERS[name]?.();
+}
+window.addEventListener("hashchange", route);
+document.getElementById("backBtn").onclick = () => { location.hash = "#" + _page.split("/").slice(0, -1).join("/"); };
+document.querySelectorAll(".nav-btn").forEach(b => b.onclick = () => {
+  // Zweiter Druck auf den aktiven Tab führt zur Übersicht zurück
+  location.hash = "#" + b.dataset.tab;
+});
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { location.hash = "#" + b.dataset.go; });
+window.addEventListener("scroll", () => document.getElementById("appHeader").classList.toggle("scrolled", scrollY > 4), { passive: true });
+
+// Zusammenfassungen der Übersicht: jede Zeile füllt sich, sobald ihre Antwort da ist
+const ORDERS = { random: "zufällig", chronological: "chronologisch", album_grouped: "nach Album" };
+const STYLES = { dark: "Dunkel", glass: "Glas", light: "Hell" };
+function setSum(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+function loadSummaries() {
+  const safe = (p, f) => p.then(f).catch(() => {});
+  safe(api("/api/albums"), a => setSum("sumAlbums", `${a.filter(x => x.enabled).length} von ${a.length} aktiv`));
+  safe(api("/api/config/display"), d => setSum("sumRotation", `Alle ${d.rotation.interval_minutes} Min. · ${ORDERS[d.rotation.order] || d.rotation.order}`));
+  safe(api("/api/config/overlay"), o => setSum("sumOverlay", `${o.enabled ? "Bildinfo an" : "Bildinfo aus"} · Uhr ${o.clock ? "an" : "aus"}`));
+  safe(api("/api/config/schedule"), s => {
+    const p = s.active_periods;
+    setSum("sumSchedule", !p.length ? "Immer an" : p[0].start + "–" + p[0].end + (p.length > 1 ? ` +${p.length - 1}` : ""));
+  });
+  safe(api("/api/weather"), w => setSum("sumWeather", w.enabled && w.place ? w.place : "Aus"));
+  safe(api("/api/status"), s => setSum("sumSystem", `${s.cached_photos} Fotos · ${s.cache_size_mb} MB`));
+  safe(api("/api/calendar"), d => {
+    const c = d.config;
+    setSum("sumSidebar", c.enabled ? `An · ${STYLES[c.style] || c.style} · ${c.horizon_weeks} Wochen` : "Aus");
+    setSum("sumCalendars", c.ids.length ? `${c.ids.length} gewählt` : "Keiner gewählt");
+  });
 }
 
 // ── Remote ───────────────────────────────────────────────────────────
@@ -1022,6 +937,7 @@ async function loadDisplayConfig() {
   document.getElementById("rotInterval").value      = disp.rotation.interval_minutes;
   document.getElementById("rotOrder").value         = disp.rotation.order;
   document.getElementById("transStyle").value       = disp.transition.style;
+  syncSegs();
 }
 
 async function saveOverlay() {
@@ -1123,7 +1039,7 @@ async function loadCalendar() {
   document.getElementById("calEdge").value      = c.edge;
   document.getElementById("calMulti").checked   = c.multi_line;
   document.getElementById("calCountdown").checked = c.countdown;
-  loadWeather().catch(() => {});
+  syncSegs();
 
   const n = c.ids.length;
   let status = n ? `${n} Kalender gewählt` : "Kein Kalender gewählt";
@@ -1208,7 +1124,7 @@ async function deleteCalendar(id) {
   await loadCalendar();
 }
 
-const _calTab = document.getElementById("tab-calendar");
+const _calTab = document.querySelector("main");
 _calTab.addEventListener("change", e => {
   const t = e.target;
   if (t.id === "calNewColorOn") { document.getElementById("calNewColor").disabled = !t.checked; return; }
@@ -1231,8 +1147,11 @@ _calTab.addEventListener("click", e => {
 // ── Init ─────────────────────────────────────────────────────────────
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 
+route();
 loadCurrent();
 loadStatus();
 setInterval(loadCurrent, 30000);
 setInterval(loadStatus,  60000);
 </script>
+</body>
+</html>

@@ -28,3 +28,14 @@ def test_invalid_schedule_is_refused_and_not_written(cfg_file, period):
     r = webui.app.test_client().post("/api/config/schedule", json={"active_periods": [period]})
     assert r.status_code == 400
     assert cfg_file.read_text() == before
+
+
+def test_every_settings_page_exists_and_is_linked(tmp_path, monkeypatch):
+    """Die Übersicht verlinkt jede Unterseite, und jede Seite, die der Router lädt, steht im HTML."""
+    import re
+    html = webui.app.test_client().get("/").get_data(as_text=True)
+    pages = set(re.findall(r'<section class="page" data-page="([^"]+)"', html))
+    links = set(re.findall(r'data-go="([^"]+)"', html))
+    assert links <= pages and {"remote", "settings"} <= pages
+    assert {p for p in pages if p.startswith("settings/")} == links
+    assert set(re.findall(r'^\s+"(settings[^"]*)":\s+\(\)', html, re.M)) == pages - {"remote"}
