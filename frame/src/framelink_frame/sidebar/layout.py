@@ -11,6 +11,7 @@ from .data import DOW, DOW_LONG, MON, MON_LONG, CalData, iso_week
 
 PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u: links/rechts, oben und unten
 GAP_STATUS = .7          # Abstand Datum -> Heute-Zeile in u
+_FIT = False   # True während der Größensuche: Zeilenhöhen hängen nicht von Textbreiten ab, Kürzen (langsam auf dem Pi) entfällt
 CAP = {4: 1.12, 3: 1.4, 2: 1.5}   # größte Schriftstufe je Wochenzahl, wenn Platz bleibt
 
 P = {4: (1.4, 1.0), 3: (1.9, 1.25), 2: (2.9, 1.6)}   # Wochen -> (Zeilenhöhe rh, Schrift rf) in u; 1 Woche nutzt P[2]
@@ -272,7 +273,7 @@ def _row(data: CalData, d: date, x: float, y: float, w: float, u: float, rh: flo
     lines = []
     for i, it in enumerate(shown):
         mw = text_w - fs - (more_w + .6 * fs if rest and i == len(shown) - 1 else 0)
-        text, tw = fonts.ellipsize(f, it.text, mw)
+        text, tw = (it.text, 0.0) if _FIT else fonts.ellipsize(f, it.text, mw)
         lines.append(Line(text, tw, mw, it.kind, it.color))
     if n > 1:
         top = y + max(0.0, min((rh - lh) / 2, h - n * lh))   # wie im Mockup: erste Zeile oben
@@ -378,7 +379,12 @@ def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool 
     budget = size[1] - 2 * PAD_Y * (size[0] / 25)
 
     def height(weeks, one_line, sc):
-        return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time).height
+        global _FIT
+        _FIT = True
+        try:
+            return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time).height
+        finally:
+            _FIT = False
 
     for weeks in range(horizon, 1, -1):
         for one_line in ((False, True) if multi_line else (True,)):
