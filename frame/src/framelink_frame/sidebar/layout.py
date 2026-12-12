@@ -9,7 +9,8 @@ from datetime import date, timedelta
 from . import fonts
 from .data import DOW, DOW_LONG, MON, MON_LONG, CalData, iso_week
 
-PAD = 1.2   # Rand der Leiste in u, auf allen vier Seiten gleich
+PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u: links/rechts, oben und unten
+GAP_STATUS = .7          # Abstand Datum -> Heute-Zeile in u
 CAP = {4: 1.12, 3: 1.4, 2: 1.5}   # größte Schriftstufe je Wochenzahl, wenn Platz bleibt
 
 P = {4: (1.4, 1.0), 3: (1.9, 1.25), 2: (2.9, 1.6)}   # Wochen -> (Zeilenhöhe rh, Schrift rf) in u; 1 Woche nutzt P[2]
@@ -221,7 +222,7 @@ def _status(data: CalData, u: float, x0: float, y0: float, inner_w: float, show_
     time_icon_x = time_x = None
     if show_time:
         time_icon_x, time_x = x, x + icon_px + gap_i
-    h = icon_px + .6 * u + 1
+    h = icon_px + .1 * u
     return Status(y0, h, cy, wx.text, x0, c_px, tuple(items), icon_px, t_px, time_icon_x, time_x or 0.0, time_w, c_px,
                   y0 + icon_px + .6 * u, x0, inner_w)
 
@@ -329,9 +330,6 @@ def _block(data: CalData, week: date, u: float, x: float, y: float, w: float, rh
                 cx += pw + .3 * u
     else:
         ch = px
-        a, b = week, week + timedelta(days=6)
-        rng = f"{a.day}. {MON[a.month - 1]} – {b.day}. {MON[b.month - 1]}"
-        rng_w = f.getlength(rng)
     rule_y = y + ch + .25 * u
     cur = rule_y + 1 + .2 * u
     rows = []
@@ -349,28 +347,27 @@ def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, mul
           rows_mode: str, spread: bool, show_time: bool = False) -> Layout:
     w, h = size
     u = w / 25
-    pad_x = pad_y = PAD * u
+    pad_x, pad_y = PAD_X * u, PAD_Y * u
     inner = w - 2 * pad_x
     rh, rf = P[max(weeks, 2)][0] * sc * u, P[max(weeks, 2)][1] * sc * u
     ml = multi_line and not one_line
     hd = _header(data, u, pad_x, pad_y, inner)
-    st = _status(data, u, pad_x, pad_y + hd.h + 1.2 * u, inner, show_time)
-    top = pad_y + hd.h + 1.2 * u + (st.h + 1.2 * u if st else 0.0)
-    lanes = data.lanes_in(data.monday, weeks)
+    st = _status(data, u, pad_x, pad_y + hd.h + GAP_STATUS * u, inner, show_time)
+    top = pad_y + hd.h + (GAP_STATUS * u + st.h + 1.2 * u if st else 1.2 * u)
     wx_w = _wx_width(data, rf, rf)
     mondays = [data.monday + timedelta(days=7 * k) for k in range(weeks)]
-    blocks = [_block(data, m, u, pad_x, 0, inner, rh, rf, ml, lanes, rows_mode, wx_w) for m in mondays]
-    height = hd.h + 1.2 * u + (st.h + 1.2 * u if st else 0.0) + sum(b.h for b in blocks) + (weeks - 1) * .4 * u
+    blocks = [_block(data, m, u, pad_x, 0, inner, rh, rf, ml, data.lanes_in(m, 1), rows_mode, wx_w) for m in mondays]
+    height = hd.h + (GAP_STATUS * u + st.h + 1.2 * u if st else 1.2 * u) + sum(b.h for b in blocks) + (weeks - 1) * .4 * u
     budget = h - 2 * pad_y
     if spread:
         extra = max(0.0, budget - height) / (weeks - 1) if weeks > 1 else 0.0
         y, out = top, []
         for m in mondays:
-            b = _block(data, m, u, pad_x, y, inner, rh, rf, ml, lanes, rows_mode, wx_w)
+            b = _block(data, m, u, pad_x, y, inner, rh, rf, ml, data.lanes_in(m, 1), rows_mode, wx_w)
             out.append(b)
             y += b.h + .4 * u + extra
         blocks = out
-    return Layout(size, u, budget, height, weeks, sc, one_line, lanes, hd, tuple(blocks), pad_x, pad_y, inner, st)
+    return Layout(size, u, budget, height, weeks, sc, one_line, max(data.lanes_in(m, 1) for m in mondays), hd, tuple(blocks), pad_x, pad_y, inner, st)
 
 
 def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool = True, rows_mode: str = "zebra",
@@ -378,7 +375,7 @@ def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool 
     """Wählt Wochenzahl und ein-/mehrzeilig so, dass nichts überläuft, und füllt die Höhe: die Schrift wächst
     stufenlos bis zur größten Größe, die für die gewählte Wochenzahl noch passt (Rest verteilt `spread`)."""
     horizon = max(2, min(4, int(horizon)))
-    budget = size[1] - 2 * PAD * (size[0] / 25)
+    budget = size[1] - 2 * PAD_Y * (size[0] / 25)
 
     def height(weeks, one_line, sc):
         return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time).height

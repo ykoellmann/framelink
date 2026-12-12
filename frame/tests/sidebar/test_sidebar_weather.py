@@ -51,9 +51,9 @@ def test_weather_layout_fits(size, dens):
                 assert r.wx_text_x <= L.size[0] - L.pad_x + 1
 
 
-def test_padding_is_uniform_and_height_is_filled():
+def test_padding_and_height_fill():
     L = layout("empty")
-    assert L.pad_x == L.pad_y == pytest.approx(1.2 * L.u)
+    assert L.pad_x == pytest.approx(.9 * L.u) and L.pad_y == pytest.approx(.55 * L.u)
     last = L.blocks[-1]
     assert last.y + last.h == pytest.approx(L.size[1] - L.pad_y, abs=1)
 
@@ -84,3 +84,13 @@ def test_sidebar_reserves_the_time_slot_only_with_show_time():
     kw = dict(entries=density("typical", DAY), today=DAY, size=SIZE, weather=forecast())
     assert render_sidebar(show_time=True, **kw).size == render_sidebar(show_time=False, **kw).size
     assert layout(show_time=False).status.time_icon_x is None
+
+
+def test_vacation_lanes_only_narrow_the_weeks_they_touch():
+    from sidebar_helpers import entry
+    mon = DAY - timedelta(days=DAY.weekday())
+    e = [entry("vacation", f"Urlaub {i}", mon + timedelta(days=i), mon + timedelta(days=4 + i)) for i in range(4)]
+    L = build_layout(build_data(e, DAY), SIZE, 4, True, "zebra")
+    x = [b.rows[0].text_x for b in L.blocks]
+    assert x[0] > x[-1]                    # Woche mit vier Spuren: Text beginnt weiter rechts
+    assert x[-1] == x[-2] and x[-1] < x[0]  # freie Wochen behalten die volle Breite

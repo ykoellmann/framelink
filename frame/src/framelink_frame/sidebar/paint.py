@@ -118,7 +118,6 @@ def _status(img, L: Layout, t: Theme):
         _tx(img, it.text_x, s.cy, it.text, "inter", 500, s.text_px, t.dim)
     if s.time_icon_x is not None:
         icon(img, "clock", s.time_icon_x, s.cy, s.icon_px, t.fg)   # die Ziffern setzt die Anzeige jede Minute
-    rect(img, s.rule_x, s.rule_y, s.rule_w, 1, t.line2)
 
 
 def _row(img, r: Row, L: Layout, t: Theme):
