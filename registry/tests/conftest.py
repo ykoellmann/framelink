@@ -27,3 +27,21 @@ async def client():
     ) as c:
         yield c
     await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def frozen_today(monkeypatch):
+    """The calendar tests use dates around 2026-11-21 and a window of days around "today": fix the clock,
+    or they fail as soon as the real date moves on."""
+    from datetime import datetime as real_datetime
+    from zoneinfo import ZoneInfo
+
+    class Frozen(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 21, 12, 0, tzinfo=tz or ZoneInfo("UTC"))
+
+    from framelink_registry import jobs
+    from framelink_registry.routers import calendar
+    for module in (jobs, calendar):
+        monkeypatch.setattr(module, "datetime", Frozen)
