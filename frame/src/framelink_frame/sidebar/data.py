@@ -34,12 +34,24 @@ class Span:
         return self.a <= d <= self.b
 
 
+@dataclass(frozen=True)
+class Wx:
+    """Wetter eines Tages (Open-Meteo, siehe sync/weather.py)."""
+    icon: str
+    text: str
+    hi: int
+    lo: int
+    rain: int | None
+    wind: int | None
+
+
 @dataclass
 class CalData:
     today: date
     monday: date
     days: dict = field(default_factory=dict)   # date -> tuple[Item]
     spans: list = field(default_factory=list)  # nach (Start, Ende, Titel) sortiert
+    weather: dict = field(default_factory=dict)  # date -> Wx; leer = Wetter aus oder keine Daten
 
     def items(self, d: date) -> tuple:
         return self.days.get(d, ())
@@ -78,7 +90,18 @@ def _label(e: dict) -> str:
     return f"{title} {t}" if t and not e.get("all_day", False) else title
 
 
-def build_data(entries: list, today: date) -> CalData:
+def _weather(days: list) -> dict:
+    out = {}
+    for w in days or []:
+        try:
+            out[date.fromisoformat(w["date"])] = Wx(w["icon"], w["text"], round(w["hi"]), round(w["lo"]),
+                                                    w.get("rain"), w.get("wind"))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return out
+
+
+def build_data(entries: list, today: date, weather: list | None = None) -> CalData:
     mon = monday_of(today)
     lo, hi = mon - timedelta(days=LOOKBACK), mon + timedelta(days=LOOKAHEAD)
     days: dict = {}
@@ -103,7 +126,7 @@ def build_data(entries: list, today: date) -> CalData:
     out = {d: tuple(x[3] for x in sorted(v, key=lambda x: x[:3])) for d, v in days.items()}
     spans.sort(key=lambda s: (s.a, s.b, s.kind, s.title))
     _assign_lanes(spans)
-    return CalData(today, mon, out, spans)
+    return CalData(today, mon, out, spans, _weather(weather))
 
 
 def _assign_lanes(spans: list) -> None:

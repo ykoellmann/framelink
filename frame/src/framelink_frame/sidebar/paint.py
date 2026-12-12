@@ -5,6 +5,7 @@ from math import ceil
 from PIL import Image, ImageDraw
 
 from . import fonts
+from .icons import icon_mask
 from .layout import Layout, Row, Block
 from .theme import Theme, mix, with_alpha
 
@@ -69,6 +70,11 @@ def text(dst, x, base, s, font, rgba):
     _over(dst, round(x) - 2, round(base) - asc - 2, m, rgba)
 
 
+def icon(dst, name, x, cy, px, rgba):
+    """Symbol mit linker Kante x, mittig auf cy."""
+    _over(dst, round(x), round(cy - px / 2), icon_mask(name, round(px)), rgba)
+
+
 def _tx(dst, x, cy, s, family, weight, px, rgba, lh=1.0):
     """Text mittig auf cy (wie eine CSS-Zeilenbox der Höhe lh*px)."""
     f = fonts.get(family, weight, px)
@@ -102,6 +108,17 @@ def _header(img, L: Layout, t: Theme):
         text(img, it.x + px, base, it.text, f, t.fg)
     if h.badge:
         _badge(img, h.badge_x, h.badge_top + h.today_lh / 2, h.badge, h.badge_w, .8 * px, t.tint, t.dim)
+
+
+def _status(img, L: Layout, t: Theme):
+    s = L.status
+    _tx(img, s.cond_x, s.cy, s.cond, "grotesk", 600, s.cond_px, t.fg)
+    for it in s.items:
+        icon(img, it.icon, it.icon_x, s.cy, s.icon_px, t.dim)
+        _tx(img, it.text_x, s.cy, it.text, "inter", 500, s.text_px, t.dim)
+    if s.time_icon_x is not None:
+        icon(img, "clock", s.time_icon_x, s.cy, s.icon_px, t.fg)   # die Ziffern setzt die Anzeige jede Minute
+    rect(img, s.rule_x, s.rule_y, s.rule_w, 1, t.line2)
 
 
 def _row(img, r: Row, L: Layout, t: Theme):
@@ -149,6 +166,11 @@ def _row(img, r: Row, L: Layout, t: Theme):
         if r.more and i == len(r.lines) - 1:
             _badge(lay, tx + r.fs + ln.width + .6 * r.fs, top + r.lh / 2, f"+{r.more}", r.more_w, .8 * r.fs,
                    with_alpha(t.inv, .22) if r.now else t.tint, t.inv if r.now else t.dim)
+    if r.wx_px:
+        wcol = t.inv if r.now else t.dim
+        if r.wx_icon:
+            icon(lay, r.wx_icon, r.wx_x - ox, cy, 1.2 * r.wx_px, wcol)
+        _tx(lay, r.wx_text_x - ox, cy, r.wx_text, "inter", 500, r.wx_px * (1.0 if r.wx_icon else .87), wcol, 1.1)
     if r.past:
         lay.putalpha(lay.getchannel("A").point(_alpha_table(round(.38 * 255))))
     _blit(img, lay, round(r.x), round(r.y))
@@ -177,6 +199,8 @@ def paint(L: Layout, theme: Theme) -> Image.Image:
     if theme.edge:
         rect(img, 0, 0, 1, L.size[1], theme.edge)
     _header(img, L, theme)
+    if L.status:
+        _status(img, L, theme)
     for b in L.blocks:
         _block(img, b, L, theme)
     return img

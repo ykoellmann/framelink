@@ -126,6 +126,17 @@ class CalendarConfig(BaseModel):
     edge: Literal["hard", "soft", "softer", "mirror"] = "softer"
 
 
+class WeatherConfig(BaseModel):
+    enabled: bool = False
+    place: str = ""                      # shown in the web UI; the coordinates below are what counts
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+
+    @property
+    def active(self) -> bool:
+        return self.enabled and self.latitude is not None and self.longitude is not None
+
+
 # ---------------------------------------------------------------------------
 # Root config
 # ---------------------------------------------------------------------------
@@ -141,6 +152,7 @@ class Config(BaseModel):
     sync: SyncConfig = Field(default_factory=SyncConfig)
     geocoding: GeocodingConfig = Field(default_factory=GeocodingConfig)
     calendar: CalendarConfig = Field(default_factory=CalendarConfig)
+    weather: WeatherConfig = Field(default_factory=WeatherConfig)
 
     @model_validator(mode="after")
     def compute_sync_interval(self) -> "Config":

@@ -18,7 +18,8 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from ..config import Config, config as _startup_config
-from .cache import save_calendar
+from .cache import load_calendar, save_calendar
+from . import weather
 from .registry import fetch_calendar_entries
 
 log = logging.getLogger(__name__)
@@ -54,7 +55,22 @@ def run_once(cfg: Config | None = None) -> bool:
         data = fetch_calendar_entries(cfg, cal.ids, start, end)
         data.pop("generated_at", None)   # changes on every call and would force a re-render
         data["ids"] = list(cal.ids)
+    data["weather"] = _weather(cfg)
+    if data["weather"] is None:
+        del data["weather"]
     return save_calendar(data)
+
+
+def _weather(cfg: Config) -> dict | None:
+    """Forecast block for calendar.json. A failed request keeps the previous forecast (None = weather off)."""
+    w = cfg.weather
+    if not w.active:
+        return None
+    try:
+        return {"days": weather.fetch_days(w.latitude, w.longitude, cfg.calendar.timezone)}
+    except Exception as e:
+        log.warning("Weather sync failed (%s) — keeping the previous forecast", e)
+        return (load_calendar() or {}).get("weather")
 
 
 def main() -> None:

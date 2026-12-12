@@ -9,6 +9,9 @@ from datetime import date, timedelta
 from . import fonts
 from .data import DOW, DOW_LONG, MON, MON_LONG, CalData, iso_week
 
+PAD = 1.2   # Rand der Leiste in u, auf allen vier Seiten gleich
+CAP = {4: 1.12, 3: 1.4, 2: 1.5}   # größte Schriftstufe je Wochenzahl, wenn Platz bleibt
+
 P = {4: (1.4, 1.0), 3: (1.9, 1.25), 2: (2.9, 1.6)}   # Wochen -> (Zeilenhöhe rh, Schrift rf) in u; 1 Woche nutzt P[2]
 SC = {4: (1.0,), 3: (1.0, .92), 2: (1.0, .92, .85, .78), 1: (.78, .6, .45, .3)}
 LH = 1.15  # Zeilenbox eines Termins in rf
@@ -45,6 +48,32 @@ class Row:
     more: int            # "+n" am Ende der letzten Zeile
     more_w: float
     strips: tuple
+    wx_icon: str = ""        # Wettersymbol am Zeilenende ("" = keins)
+    wx_text: str = ""        # "7°", "7°/2°" oder "in 12 T."
+    wx_x: float = 0.0        # linke Kante des Symbols (oder des Textes beim Countdown)
+    wx_text_x: float = 0.0
+    wx_px: float = 0.0       # Schriftgröße
+
+
+@dataclass(frozen=True)
+class StatusItem:
+    icon: str
+    text: str
+    icon_x: float
+    text_x: float
+
+
+@dataclass(frozen=True)
+class Status:
+    """Heute-Zeile: Zustand, Regen, Wind, optional die Uhrzeit (Platz reserviert, gezeichnet von der Anzeige)."""
+    y: float; h: float
+    cy: float                # Mitte der Zeile
+    cond: str; cond_x: float; cond_px: float
+    items: tuple             # StatusItem
+    icon_px: float; text_px: float
+    time_icon_x: float | None   # None = keine Uhr
+    time_x: float; time_w: float; time_px: float
+    rule_y: float; rule_x: float; rule_w: float
 
 
 @dataclass(frozen=True)
@@ -94,6 +123,7 @@ class Layout:
     header: Header
     blocks: tuple
     pad_x: float; pad_y: float; inner_w: float
+    status: "Status | None" = None   # Heute-Zeile
 
 
 def tab_cell(font) -> float:
@@ -156,8 +186,60 @@ def _header(data: CalData, u: float, x0: float, y0: float, inner_w: float) -> He
                   today, t_px, t_lh, btxt if rest else "", bx, ty_list + 2 * t_lh, bw)
 
 
+def _status(data: CalData, u: float, x0: float, y0: float, inner_w: float, show_time: bool) -> "Status | None":
+    """Heute-Zeile unter dem Datum; None, wenn es für heute kein Wetter gibt."""
+    wx = data.weather.get(data.today)
+    if wx is None:
+        return None
+    icon_px = 1.5 * u
+    for k in (1.0, .94, .88, .82, .76, .7):   # kleiner, bis alles mit etwas Luft in die Breite passt
+        t_px, c_px = 1.05 * u * k, 1.15 * u * k
+        tf, cf = fonts.get("inter", 500, t_px), fonts.get("grotesk", 600, c_px)
+        gap_i = .4 * u
+        parts = []
+        if wx.rain is not None:
+            parts.append(("drop", f"{wx.rain} %"))
+        if wx.wind is not None:
+            parts.append(("wind", f"{wx.wind} km/h"))
+        widths = [icon_px + gap_i + tf.getlength(t) for _, t in parts]
+        tab = tab_cell(cf)
+        time_w = 4 * tab + cf.getlength(":") if show_time else 0.0
+        if show_time:
+            widths.append(icon_px + gap_i + time_w)
+        cond_w = cf.getlength(wx.text)
+        total = cond_w + sum(widths)
+        n = 1 + len(widths)
+        if n == 1 or total + (n - 1) * .5 * u <= inner_w:
+            break
+    gap = (inner_w - total) / (n - 1) if n > 1 else 0.0   # Blocksatz: gleichmäßig verteilt, erster links, letzter rechts
+    cy = y0 + icon_px / 2
+    x = x0 + cond_w + gap
+    items = []
+    for (name, t), w in zip(parts, widths):
+        items.append(StatusItem(name, t, x, x + icon_px + gap_i))
+        x += w + gap
+    time_icon_x = time_x = None
+    if show_time:
+        time_icon_x, time_x = x, x + icon_px + gap_i
+    h = icon_px + .6 * u + 1
+    return Status(y0, h, cy, wx.text, x0, c_px, tuple(items), icon_px, t_px, time_icon_x, time_x or 0.0, time_w, c_px,
+                  y0 + icon_px + .6 * u, x0, inner_w)
+
+
+def _wx_cell(data: CalData, d: date, rf: float, fs: float, last_wx: date | None):
+    """(Symbol, Text) für das Zeilenende: Wetter für heute und die Vorhersagetage, danach 'in N T.' bei Tagen mit Terminen."""
+    if not data.weather or d < data.today:
+        return "", ""
+    wx = data.weather.get(d)
+    if wx is not None:
+        return wx.icon, (f"{wx.hi}°/{wx.lo}°" if d == data.today else f"{wx.hi}°")
+    if last_wx and d > last_wx and data.items(d):
+        return "", f"in {(d - data.today).days} T."
+    return "", ""
+
+
 def _row(data: CalData, d: date, x: float, y: float, w: float, u: float, rh: float, rf: float,
-         multi_line: bool, lanes: int, rows_mode: str) -> Row:
+         multi_line: bool, lanes: int, rows_mode: str, wx_w: float = 0.0) -> Row:
     now, past = d == data.today, d < data.today
     items = data.items(d)
     n = max(1, min(2, len(items))) if multi_line else 1
@@ -168,7 +250,19 @@ def _row(data: CalData, d: date, x: float, y: float, w: float, u: float, rh: flo
     wd_x = x + pad_l
     num_x = wd_x + 2 * rf + .5 * u
     text_x = num_x + 1.9 * rf + .5 * u
-    text_w = x + w - .4 * u - text_x
+    last_wx = max(data.weather) if data.weather else None
+    wx_icon, wx_text = _wx_cell(data, d, rf, fs, last_wx)
+    has_wx = bool(wx_icon or wx_text)
+    text_w = x + w - .4 * u - text_x - (wx_w + .5 * u if has_wx else 0.0)
+    wx_px = .92 * fs
+    wxf = fonts.get("inter", 500, wx_px)
+    right = x + w - .4 * u
+    if wx_icon:
+        wx_text_x = right - wxf.getlength(wx_text)
+        wx_x = wx_text_x - .25 * wx_px - 1.2 * wx_px
+    else:
+        wx_text_x = right - wxf.getlength(wx_text) if has_wx else 0.0
+        wx_x = wx_text_x
     f = fonts.get("inter", 500, fs)
     shown, rest = items[:n], max(0, len(items) - n)
     more_w = 0.0
@@ -189,11 +283,23 @@ def _row(data: CalData, d: date, x: float, y: float, w: float, u: float, rh: flo
     return Row(d, x, y, w, h, now, past, d.weekday() == 6, data.is_holiday(d), wk,
                rows_mode == "zebra" and d.weekday() in (1, 3, 5), we, data.in_school_holiday(d),
                DOW[d.weekday()], str(d.day), rf, fs, lh, wd_x, num_x, text_x, text_w,
-               top + lh / 2, top, tuple(lines), rest, more_w, strips)
+               top + lh / 2, top, tuple(lines), rest, more_w, strips, wx_icon, wx_text, wx_x, wx_text_x, wx_px if has_wx else 0.0)
+
+
+def _wx_width(data: CalData, rf: float, fs: float) -> float:
+    """Breite der Wetterspalte: die breiteste Zelle der sichtbaren Tage (Symbol plus Text), mindestens 2,6 rf."""
+    if not data.weather:
+        return 0.0
+    wxf = fonts.get("inter", 500, .92 * fs * 1.12)
+    widest = 0.0
+    for d in list(data.weather) + [data.today + timedelta(days=7)]:
+        icon, text = _wx_cell(data, d, rf, fs, max(data.weather))
+        widest = max(widest, wxf.getlength(text) + (1.45 * .92 * fs if icon else 0.0))
+    return max(2.6 * rf, widest)
 
 
 def _block(data: CalData, week: date, u: float, x: float, y: float, w: float, rh: float, rf: float,
-           multi_line: bool, lanes: int, rows_mode: str) -> Block:
+           multi_line: bool, lanes: int, rows_mode: str, wx_w: float = 0.0) -> Block:
     px = .88 * rf
     f = fonts.get("inter", 500, px)
     kw = f"KW {iso_week(week)}"
@@ -233,48 +339,64 @@ def _block(data: CalData, week: date, u: float, x: float, y: float, w: float, rh
         d = week + timedelta(days=k)
         now = d == data.today
         top_gap = .15 * u if now and k else 0.0   # als erste Zeile verschmilzt der obere Rand mit dem 0,2 u der Wochenzeile (CSS)
-        r = _row(data, d, x, cur + top_gap, w, u, rh, rf, multi_line, lanes, rows_mode)
+        r = _row(data, d, x, cur + top_gap, w, u, rh, rf, multi_line, lanes, rows_mode, wx_w)
         rows.append(r)
         cur = r.y + r.h + (.15 * u if now else 0.0)
     return Block(y, cur - y, kw, x, y + ch / 2, px, rng, x + w - rng_w, tuple(pills), rule_y, w, tuple(rows))
 
 
 def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, multi_line: bool,
-          rows_mode: str, spread: bool) -> Layout:
+          rows_mode: str, spread: bool, show_time: bool = False) -> Layout:
     w, h = size
     u = w / 25
-    pad_x, pad_y = 1.5 * u, 1.4 * u
+    pad_x = pad_y = PAD * u
     inner = w - 2 * pad_x
     rh, rf = P[max(weeks, 2)][0] * sc * u, P[max(weeks, 2)][1] * sc * u
     ml = multi_line and not one_line
     hd = _header(data, u, pad_x, pad_y, inner)
-    top = pad_y + hd.h + 1.2 * u
+    st = _status(data, u, pad_x, pad_y + hd.h + 1.2 * u, inner, show_time)
+    top = pad_y + hd.h + 1.2 * u + (st.h + 1.2 * u if st else 0.0)
     lanes = data.lanes_in(data.monday, weeks)
+    wx_w = _wx_width(data, rf, rf)
     mondays = [data.monday + timedelta(days=7 * k) for k in range(weeks)]
-    blocks = [_block(data, m, u, pad_x, 0, inner, rh, rf, ml, lanes, rows_mode) for m in mondays]
-    height = hd.h + 1.2 * u + sum(b.h for b in blocks) + (weeks - 1) * .4 * u
+    blocks = [_block(data, m, u, pad_x, 0, inner, rh, rf, ml, lanes, rows_mode, wx_w) for m in mondays]
+    height = hd.h + 1.2 * u + (st.h + 1.2 * u if st else 0.0) + sum(b.h for b in blocks) + (weeks - 1) * .4 * u
     budget = h - 2 * pad_y
     if spread:
         extra = max(0.0, budget - height) / (weeks - 1) if weeks > 1 else 0.0
         y, out = top, []
         for m in mondays:
-            b = _block(data, m, u, pad_x, y, inner, rh, rf, ml, lanes, rows_mode)
+            b = _block(data, m, u, pad_x, y, inner, rh, rf, ml, lanes, rows_mode, wx_w)
             out.append(b)
             y += b.h + .4 * u + extra
         blocks = out
-    return Layout(size, u, budget, height, weeks, sc, one_line, lanes, hd, tuple(blocks), pad_x, pad_y, inner)
+    return Layout(size, u, budget, height, weeks, sc, one_line, lanes, hd, tuple(blocks), pad_x, pad_y, inner, st)
 
 
-def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool = True, rows_mode: str = "zebra") -> Layout:
-    """Wählt Wochenzahl, Schriftgröße und ein-/mehrzeilig so, dass nichts überläuft, und verteilt den Restplatz."""
+def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool = True, rows_mode: str = "zebra",
+                 show_time: bool = False) -> Layout:
+    """Wählt Wochenzahl und ein-/mehrzeilig so, dass nichts überläuft, und füllt die Höhe: die Schrift wächst
+    stufenlos bis zur größten Größe, die für die gewählte Wochenzahl noch passt (Rest verteilt `spread`)."""
     horizon = max(2, min(4, int(horizon)))
-    budget = size[1] - 2 * 1.4 * (size[0] / 25)
+    budget = size[1] - 2 * PAD * (size[0] / 25)
+
+    def height(weeks, one_line, sc):
+        return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time).height
+
     for weeks in range(horizon, 1, -1):
         for one_line in ((False, True) if multi_line else (True,)):
-            for sc in SC[weeks]:
-                if _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False).height <= budget:
-                    return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, True)
+            lo = SC[weeks][-1]
+            if height(weeks, one_line, lo) > budget:
+                continue
+            a, b = lo, CAP[weeks]
+            if height(weeks, one_line, b) <= budget:
+                a = b
+            else:
+                for _ in range(7):   # Bisektion: größter Maßstab, der passt
+                    m = (a + b) / 2
+                    a, b = (m, b) if height(weeks, one_line, m) <= budget else (a, m)
+            return _make(data, size, weeks, a, one_line, multi_line, rows_mode, True, show_time)
     for sc in SC[1]:  # Notanker: eine Woche, je Tag nur ein Eintrag
-        if _make(data, size, 1, sc, True, multi_line, rows_mode, False).height <= budget:
+        if height(1, True, sc) <= budget:
             break
-    return _make(data, size, 1, sc, True, multi_line, rows_mode, True)
+    return _make(data, size, 1, sc, True, multi_line, rows_mode, True, show_time)

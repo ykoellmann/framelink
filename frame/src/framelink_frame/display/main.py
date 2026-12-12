@@ -121,7 +121,7 @@ def calendar_update(prev_stamp, tz_name: str):
     """
     Check whether the sidebar needs a redraw: calendar.json changed (mtime) or the date
     changed in the configured time zone (the Pi itself usually runs on UTC).
-    Returns (new_stamp, entries) if so, otherwise None. Cheap enough for the 1 s poll.
+    Returns (new_stamp, entries, weather) if so, otherwise None. Cheap enough for the 1 s poll.
     """
     from ..sync.cache import calendar_path, load_calendar
     from ..sync.calendar_sync import today_in
@@ -133,7 +133,7 @@ def calendar_update(prev_stamp, tz_name: str):
     if stamp == prev_stamp:
         return None
     data = load_calendar()
-    return stamp, (data.get("entries", []) if data else [])
+    return stamp, (data.get("entries", []) if data else []), (data or {}).get("weather")
 
 
 def render_due(force_render: bool, paused: bool, now: float, last_advance: float, interval_s: float) -> bool:
@@ -192,6 +192,7 @@ class DisplayService:
         self.clock_shown = None        # the HH:MM currently drawn
         self.cal_stamp = None          # (calendar.json mtime, date) the sidebar was last drawn for
         self.cal_entries: list = []
+        self.cal_weather: dict | None = None
 
         # Screen
         pygame.init()
@@ -243,7 +244,7 @@ class DisplayService:
         update = calendar_update(self.cal_stamp, self.config.calendar.timezone)
         if update is None:
             return False
-        self.cal_stamp, self.cal_entries = update
+        self.cal_stamp, self.cal_entries, self.cal_weather = update
         return True
 
     def advance_slot(self) -> None:
@@ -278,7 +279,8 @@ class DisplayService:
                     log.warning("Image(s) missing for %s — skipping slot", guids)
                     return None
                 cal = self.config.calendar
-                pil_img = compose.compose_slot(paths, (w, h), cal, self.cal_entries, today_in(cal.timezone))
+                pil_img = compose.compose_slot(paths, (w, h), cal, self.cal_entries, today_in(cal.timezone),
+                                              self.cal_weather, self.config.overlay.clock)
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
                 self.overlay.draw_overlay(surf, guids[0], w, h, self.metadata,
                                           area_w=round(w * compose.PANE_FRACTION))
@@ -324,8 +326,27 @@ class DisplayService:
         if not self.config.overlay.clock:
             return base
         surf = base.copy()
-        self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, self._photo_width())
+        if not self._draw_time_in_sidebar(surf):
+            self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, self._photo_width())
         return surf
+
+    def _draw_time_in_sidebar(self, surf) -> bool:
+        """Put the time into the reserved spot of the sidebar's today line (weather on); False = there is none, use the pill."""
+        pane_w = self._photo_width()
+        if pane_w is None or not self.config.calendar.enabled:
+            return False
+        from ..sidebar.render import time_tile
+        from ..sync.calendar_sync import today_in
+        cal = self.config.calendar
+        text = self.overlay.clock_text(cal.timezone)
+        got = time_tile(text, self.cal_entries, today_in(cal.timezone), (self.screen_w - pane_w, self.screen_h),
+                        style=cal.style, horizon=cal.horizon_weeks, multi_line=cal.multi_line, weather=self.cal_weather)
+        if got is None:
+            return False
+        tile, (x, y) = got
+        surf.blit(self.pg.image.frombytes(tile.tobytes(), tile.size, "RGBA").convert_alpha(), (pane_w + x, y))
+        self.clock_shown = text
+        return True
 
     # ------------------------------------------------------------------
     # IPC

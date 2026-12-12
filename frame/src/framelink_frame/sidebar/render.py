@@ -4,27 +4,62 @@ import json
 from collections import OrderedDict
 from datetime import date
 
+from math import ceil
+
+from PIL import Image
+
+from . import fonts
 from .data import build_data
-from .layout import build_layout
+from .layout import build_layout, tab_cell
 from .paint import paint
+from .paint import text as text_
 from .theme import THEMES
 
 _CACHE: OrderedDict = OrderedDict()
 _MAX = 4
 
 
-def render_sidebar(entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
-                   multi_line: bool = True, rows: str = "zebra"):
-    """Leiste in `size` (Breite = 25 % des Bildschirms) als RGBA. Das Ergebnis wird gecacht; nicht verändern, nur kopieren."""
-    digest = hashlib.sha1(json.dumps(entries, sort_keys=True, default=str).encode()).hexdigest()
-    key = (today, digest, style, horizon, bool(multi_line), tuple(size), rows)
-    img = _CACHE.get(key)
-    if img is None:
-        layout = build_layout(build_data(entries, today), tuple(size), horizon, multi_line, rows)
-        img = paint(layout, THEMES[style])
-        _CACHE[key] = img
+def _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time):
+    digest = hashlib.sha1(json.dumps([entries, weather], sort_keys=True, default=str).encode()).hexdigest()
+    key = (today, digest, style, horizon, bool(multi_line), tuple(size), rows, bool(show_time))
+    hit = _CACHE.get(key)
+    if hit is None:
+        layout = build_layout(build_data(entries, today, (weather or {}).get("days")), tuple(size), horizon,
+                              multi_line, rows, bool(show_time))
+        hit = (paint(layout, THEMES[style]), layout)
+        _CACHE[key] = hit
         while len(_CACHE) > _MAX:
             _CACHE.popitem(last=False)
     else:
         _CACHE.move_to_end(key)
-    return img
+    return hit
+
+
+def render_sidebar(entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
+                   multi_line: bool = True, rows: str = "zebra", weather: dict | None = None, show_time: bool = False):
+    """Leiste in `size` (Breite = 25 % des Bildschirms) als RGBA. Das Ergebnis wird gecacht; nicht verändern, nur kopieren.
+    `weather` ist der Block "weather" aus calendar.json; mit `show_time` bleibt in der Heute-Zeile Platz für die Uhrzeit."""
+    return _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time)[0]
+
+
+def time_tile(text: str, entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
+              multi_line: bool = True, rows: str = "zebra", weather: dict | None = None):
+    """Die Uhrzeit für den reservierten Platz der Heute-Zeile: (RGBA-Kachel, (x, y)) in Leistenkoordinaten.
+    None, wenn die Leiste keine Heute-Zeile mit Uhr hat. Die Kachel enthält nur die Ziffern."""
+    layout = _get(entries, today, size, style, horizon, multi_line, rows, weather, True)[1]
+    s = layout.status
+    if s is None or s.time_icon_x is None:
+        return None
+    t = THEMES[style]
+    f = fonts.get("grotesk", 600, s.time_px)
+    cell = tab_cell(f)
+    top = s.cy - s.time_px * 1.1 / 2
+    base = fonts.baseline(f, top, 1.1 * s.time_px)
+    w, h = ceil(s.time_w) + 4, ceil(1.1 * s.time_px) + 6
+    tile = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    x = 2.0
+    for ch in text:
+        cw = cell if ch.isdigit() else f.getlength(ch)
+        text_(tile, x + (cw - f.getlength(ch)) / 2, base - top + 2, ch, f, t.fg)
+        x += cw
+    return tile, (round(s.time_x) - 2, round(top) - 2)

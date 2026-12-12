@@ -20,8 +20,8 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 from pydantic import ValidationError
 
 from .. import ipc
-from ..config import CalendarConfig, Config, FiltersConfig, ScheduleConfig, load_config, config as _startup_config
-from ..sync import calendar_sync
+from ..config import CalendarConfig, Config, FiltersConfig, ScheduleConfig, WeatherConfig, load_config, config as _startup_config
+from ..sync import calendar_sync, weather as weather_api
 from ..sync.cache import load_queue, load_metadata, cache_size_mb, images_dir, calendar_path
 from ..sync.registry import list_calendar_sources
 
@@ -318,6 +318,43 @@ def api_config_calendar():
         msg = "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())
         return jsonify({"error": msg}), 400
     _set_calendar(cfg, new)
+    return jsonify({"ok": True, "config": new.model_dump()})
+
+
+@app.route("/api/weather")
+def api_weather():
+    return jsonify(_current_config().weather.model_dump())
+
+
+@app.route("/api/config/weather", methods=["POST"])
+def api_config_weather():
+    """Body: {enabled?: bool, place?: str}. A new place is looked up at Open-Meteo; unknown places are rejected."""
+    body = request.get_json(force=True, silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": "JSON-Objekt erwartet"}), 400
+    cfg = _current_config()
+    data = cfg.weather.model_dump()
+    place = str(body.get("place", data["place"])).strip()
+    if "place" in body and place != data["place"]:
+        try:
+            hit = weather_api.geocode(place) if place else None
+        except httpx.HTTPError as e:
+            log.warning("Geocoding failed: %s", e)
+            return jsonify({"error": "Ortssuche nicht erreichbar"}), 502
+        if place and hit is None:
+            return jsonify({"error": f"Ort „{place}“ nicht gefunden"}), 400
+        data.update(hit or {"place": "", "latitude": None, "longitude": None})
+    if "enabled" in body:
+        data["enabled"] = bool(body["enabled"])
+    try:
+        new = WeatherConfig.model_validate(data)
+    except ValidationError as e:
+        return jsonify({"error": "; ".join(x["msg"] for x in e.errors())}), 400
+    if new.enabled and new.latitude is None:
+        return jsonify({"error": "Bitte zuerst einen Ort eingeben"}), 400
+    updated = cfg.model_copy(update={"weather": new})
+    _save_config(updated)
+    _start_calendar_sync(updated)   # fetches the forecast and redraws
     return jsonify({"ok": True, "config": new.model_dump()})
 
 

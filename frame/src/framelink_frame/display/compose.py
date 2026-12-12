@@ -170,7 +170,8 @@ def _aspect(path: Path) -> float:
         return im.width / im.height
 
 
-def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, today: date) -> Image.Image:
+def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, today: date,
+                 weather: dict | None = None, show_time: bool = False) -> Image.Image:
     """
     Render a photo slot (one photo or a portrait pair) plus the calendar sidebar.
     `cal` is the CalendarConfig; `entries` the registry entries from calendar.json.
@@ -208,6 +209,6 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     if glass:
         full.paste(glass_backdrop(bg_full.crop((pane_w, 0, sw, sh)), u), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
-                          multi_line=cal.multi_line)
+                          multi_line=cal.multi_line, weather=weather, show_time=show_time)
     full.paste(side, (pane_w, 0), side)
     return full
