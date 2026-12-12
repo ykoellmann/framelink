@@ -209,6 +209,6 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     if glass:
         full.paste(glass_backdrop(bg_full.crop((pane_w, 0, sw, sh)), u), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
-                          multi_line=cal.multi_line, weather=weather, show_time=show_time)
+                          multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown)
     full.paste(side, (pane_w, 0), side)
     return full

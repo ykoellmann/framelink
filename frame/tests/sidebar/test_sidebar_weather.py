@@ -68,7 +68,10 @@ def test_days_beyond_the_forecast_show_a_countdown_only_with_events():
     rows = {r.day: r for b in L.blocks for r in b.rows}
     assert rows[DAY].wx_text == "7°/2°" and rows[DAY + timedelta(days=3)].wx_icon == "rain"
     assert rows[DAY - timedelta(days=2)].wx_text == ""                      # Vergangenheit ohne Wetter
-    far = [r for r in rows.values() if r.day > DAY + timedelta(days=6) and r.wx_text]
+    assert not [r for r in rows.values() if r.day > DAY + timedelta(days=6) and r.wx_text]   # standardmäßig aus
+    data = build_data(density("typical", DAY), DAY, forecast()["days"])
+    on = build_layout(data, SIZE, 4, True, "zebra", True, countdown=True)
+    far = [r for b in on.blocks for r in b.rows if r.day > DAY + timedelta(days=6) and r.wx_text]
     assert far and all(r.wx_text.startswith("in ") and not r.wx_icon for r in far)
 
 
@@ -94,3 +97,11 @@ def test_vacation_lanes_only_narrow_the_weeks_they_touch():
     x = [b.rows[0].text_x for b in L.blocks]
     assert x[0] > x[-1]                    # Woche mit vier Spuren: Text beginnt weiter rechts
     assert x[-1] == x[-2] and x[-1] < x[0]  # freie Wochen behalten die volle Breite
+
+
+def test_multi_line_survives_the_today_line():
+    """Mit Heute-Zeile fehlt Höhe: erst kleinere Schrift, nicht gleich einzeilig."""
+    from sidebar_helpers import entry
+    e = [entry("appointment", f"Termin {k} {d}", DAY + timedelta(days=d)) for d in range(0, 7) for k in "ab"]
+    L = build_layout(build_data(e, DAY, forecast()["days"]), SIZE, 3, True, "zebra", True)
+    assert L.weeks == 3 and not L.one_line and L.height <= L.budget + 1e-6

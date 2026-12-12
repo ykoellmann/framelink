@@ -12,6 +12,7 @@ from .data import DOW, DOW_LONG, MON, MON_LONG, CalData, iso_week
 PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u: links/rechts, oben und unten
 GAP_STATUS = .7          # Abstand Datum -> Heute-Zeile in u
 _FIT = False   # True während der Größensuche: Zeilenhöhen hängen nicht von Textbreiten ab, Kürzen (langsam auf dem Pi) entfällt
+MIN_SC = {4: .85, 3: .8, 2: .75}   # kleinste Schriftstufe, bevor auf einzeilig oder weniger Wochen ausgewichen wird
 CAP = {4: 1.12, 3: 1.4, 2: 1.5}   # größte Schriftstufe je Wochenzahl, wenn Platz bleibt
 
 P = {4: (1.4, 1.0), 3: (1.9, 1.25), 2: (2.9, 1.6)}   # Wochen -> (Zeilenhöhe rh, Schrift rf) in u; 1 Woche nutzt P[2]
@@ -235,7 +236,7 @@ def _wx_cell(data: CalData, d: date, rf: float, fs: float, last_wx: date | None)
     wx = data.weather.get(d)
     if wx is not None:
         return wx.icon, (f"{wx.hi}°/{wx.lo}°" if d == data.today else f"{wx.hi}°")
-    if last_wx and d > last_wx and data.items(d):
+    if data.countdown and last_wx and d > last_wx and data.items(d):
         return "", f"in {(d - data.today).days} T."
     return "", ""
 
@@ -372,10 +373,11 @@ def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, mul
 
 
 def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool = True, rows_mode: str = "zebra",
-                 show_time: bool = False) -> Layout:
+                 show_time: bool = False, countdown: bool = False) -> Layout:
     """Wählt Wochenzahl und ein-/mehrzeilig so, dass nichts überläuft, und füllt die Höhe: die Schrift wächst
     stufenlos bis zur größten Größe, die für die gewählte Wochenzahl noch passt (Rest verteilt `spread`)."""
     horizon = max(2, min(4, int(horizon)))
+    data.countdown = countdown
     budget = size[1] - 2 * PAD_Y * (size[0] / 25)
 
     def height(weeks, one_line, sc):
@@ -388,7 +390,7 @@ def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool 
 
     for weeks in range(horizon, 1, -1):
         for one_line in ((False, True) if multi_line else (True,)):
-            lo = SC[weeks][-1]
+            lo = MIN_SC[weeks]
             if height(weeks, one_line, lo) > budget:
                 continue
             a, b = lo, CAP[weeks]
