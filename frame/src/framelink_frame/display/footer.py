@@ -40,9 +40,18 @@ def render_footer(w: int, h: int, u: float, style: str, left: list[str], right: 
     if style == "glass" and t.edge:
         rect(img, 0, 0, w, 1, t.edge)
     px, m, cy = TEXT_U * u, MARGIN_U * u, h / 2
-    half = w / 2 - m - u
+    avail = w - 2 * m - 2 * u
+    wl, wr = _fit(left, px, 1e9)[2], _fit(right, px, 1e9)[2]
+    # A short side leaves its room to the long one; only when both are long do they share half each
+    room = {"l": avail / 2, "r": avail / 2}
+    if wl + wr <= avail:
+        room = {"l": wl, "r": wr}
+    elif wl <= avail / 2:
+        room["r"] = avail - wl
+    elif wr <= avail / 2:
+        room["l"] = avail - wr
     for parts, side in ((left, "l"), (right, "r")):
-        head, tail, tw = _fit(parts, px, half)
+        head, tail, tw = _fit(parts, px, room[side])
         x = m if side == "l" else w - m - tw
         _tx(img, x, cy, head, "inter", 600, px, t.fg, 1.25)
         if tail:
