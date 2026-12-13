@@ -11,6 +11,7 @@ from ..sidebar.paint import _tx, rect
 from ..sidebar.theme import THEMES
 
 FOOT_H_U = 4.0      # height in u (screen width / 100): the text just fits, with a little air
+FREE_MIN_U = 0.26   # thinnest free band on the side away from the info line (about 5 px at 1080p)
 TEXT_U = 1.6        # font size in u
 MARGIN_U = 2.0      # distance of the text from the left and right edge in u
 SEP = "  ·  "

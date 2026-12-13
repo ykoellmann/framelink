@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 from ..sidebar import render_sidebar
 from . import renderer
 from ..sidebar.theme import THEMES
-from .footer import FOOT_H_U, render_footer
+from .footer import FOOT_H_U, FREE_MIN_U, render_footer
 
 PANE_FRACTION = 0.75
 PAIR_GAP = 0.005            # gap between the two photos of a pair, as a share of the group width
@@ -174,12 +174,22 @@ def glass_backdrop(bg_region: Image.Image, u: float) -> Image.Image:
 # Whole slot
 # ---------------------------------------------------------------------------
 
+def bands(aspects: list[float], pane_w: int, sh: int, u: float) -> tuple[int, int, int]:
+    """(photo height, free band, info band) in px for a slot with an info line.
+
+    The free band (on the side away from the info line) starts at a thin margin and the info band at its minimum
+    height. Space the photo format leaves over goes to the free band first, until both are equally high, then to both."""
+    m, f = round(FREE_MIN_U * u), round(FOOT_H_U * u)
+    gh = group_box(plan_layout(aspects, pane_w, sh - m - f))[3]
+    slack = sh - m - f - gh
+    if slack <= f - m:
+        return gh, m + slack, f
+    rest = slack - (f - m)
+    return gh, f + rest // 2, f + rest - rest // 2
+
+
 def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
-    """Height of the info line. The photos are centred on the screen, so the free height splits evenly into a band
-    above and one below; the info line fills its band (at least its minimum height), the other band stays empty."""
-    base = round(FOOT_H_U * u)
-    gh = group_box(plan_layout(aspects, pane_w, sh - 2 * base))[3]
-    return (sh - gh) // 2
+    return bands(aspects, pane_w, sh, u)[2]
 
 
 def _aspect(path: Path) -> float:
@@ -202,10 +212,14 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     side_w = sw - pane_w
 
     aspects = [_aspect(p) for p in paths]
-    foot_h = foot_height(aspects, pane_w, sh, u) if info is not None else 0
+    if info is not None:
+        _, free_h, foot_h = bands(aspects, pane_w, sh, u)
+        top = foot_h if info_top else free_h              # where the photos start
+        planned = plan_layout(aspects, pane_w, sh - free_h - foot_h)
+        rects = [(x, top, w, h) for x, _, w, h in planned]
+    else:
+        foot_h, rects = 0, plan_layout(aspects, pane_w, sh)
     area_h = sh - foot_h                                  # where a bottom info line starts
-    pad = round(FOOT_H_U * u) if info is not None else 0  # photos are centred, leaving room for the minimum line on both sides
-    rects = [(x, y + pad, w, h) for x, y, w, h in plan_layout(aspects, pane_w, sh - 2 * pad)]
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
         for p, r in zip(paths, rects)

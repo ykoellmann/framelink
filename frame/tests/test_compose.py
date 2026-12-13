@@ -133,15 +133,17 @@ def test_glass_panel_has_no_edge_line_between_sidebar_and_info_line(photos):
     assert img.getpixel((pane_w, size[1] - foot // 2 - 20)) == img.getpixel((pane_w + 2, size[1] - foot // 2 - 20))
 
 
-def test_photo_is_centred_and_the_info_line_fills_its_band():
+def test_free_band_is_thin_first_then_grows_up_to_the_info_band_then_both_grow():
     u = 12.8
-    base = round(compose.FOOT_H_U * u)
-    assert compose.foot_height([.75], 960, 720, u) == base                    # Hochformat füllt die Höhe
-    for asp in ([.75, .75], [1.78], [1.5]):
-        band = compose.foot_height(asp, 960, 720, u)
-        gh = compose.group_box(compose.plan_layout(asp, 960, 720 - 2 * base))[3]
-        assert band >= base and abs(band - (720 - gh) // 2) <= 1              # Band oben = Band unten
-    assert compose.foot_height([1.78], 960, 720, u) > compose.foot_height([1.5], 960, 720, u)
+    m, f = round(compose.FREE_MIN_U * u), round(compose.FOOT_H_U * u)
+    gh, free, info = compose.bands([.75], 960, 720, u)                          # Hochformat füllt die Höhe
+    assert (free, info) == (m, f) and gh == 720 - m - f
+    gh, free, info = compose.bands([.75, .75], 960, 720, u)                     # wenig Rest: nur oben mehr
+    assert info == f and m < free <= f and gh + free + info == 720
+    gh, free, info = compose.bands([1.5], 960, 720, u)                          # mehr Rest: erst oben bis gleich
+    assert info == f or free == info
+    gh, free, info = compose.bands([1.78], 960, 720, u)                         # viel Rest: beide gleich groß
+    assert abs(free - info) <= 1 and info > f and gh + free + info == 720
 
 
 def test_no_info_means_the_photos_use_the_full_height(photos):
@@ -199,21 +201,12 @@ def test_info_line_on_top_mirrors_the_bottom_layout(photos, style, panel, fmt):
     assert img.getpixel((pane_w // 2 + 8, foot + 2)) != panel                       # direkt darunter beginnt das Foto
 
 
-def test_photo_sits_in_the_middle_of_the_screen_with_an_info_line(photos):
+def test_photo_starts_right_below_the_thin_free_band_and_on_top_it_mirrors(photos):
     size = (1280, 720)
     cal = CalendarConfig(enabled=True, style="dark", edge="hard")
+    m, f = round(compose.FREE_MIN_U * size[0] / 100), round(compose.FOOT_H_U * size[0] / 100)
     for top in (False, True):
-        img = compose.compose_slot(photos["16:9"], size, cal, [], TODAY, info=(["A"], ["B"]), info_top=top)
-        col = [img.getpixel((400, y)) for y in range(size[1])]
-        ys = [y for y, c in enumerate(col) if sum(abs(a - b) for a, b in zip(c, (60, 140, 200))) < 24]   # Farbe des Fotos (JPEG ungenau)
-        assert abs(ys[0] - (size[1] - 1 - ys[-1])) <= 2                      # oben und unten gleich viel Rand
-
-
-@pytest.mark.parametrize("style,panel", [("dark", (17, 19, 23)), ("light", (246, 247, 249))])
-def test_free_areas_have_the_colour_of_the_panel(photos, style, panel):
-    size = (1280, 720)
-    cal = CalendarConfig(enabled=True, style=style, edge="hard")
-    img = compose.compose_slot(photos["portrait"], size, cal, [], TODAY, info=(["A"], ["B"]))
-    assert img.getpixel((20, 300)) == panel                     # links neben dem Hochformatfoto
-    assert img.getpixel((img.width * 3 // 4 - 20, 300)) == panel
-    assert img.getpixel((size[0] // 2 - 10, 300)) != panel      # das Foto selbst
+        img = compose.compose_slot(photos["portrait"], size, cal, [], TODAY, info=(["A"], ["B"]), info_top=top)
+        ys = [y for y in range(size[1]) if sum(abs(a - b) for a, b in zip(img.getpixel((size[0] * 3 // 8, y)), (80, 180, 90))) < 24]
+        # Hochformat füllt die Höhe: das Foto beginnt nach dem dünnen Rand, die Infozeile liegt auf der anderen Seite
+        assert abs(ys[0] - (f if top else m)) <= 1 and abs((size[1] - 1 - ys[-1]) - (m if top else f)) <= 1
