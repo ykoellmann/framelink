@@ -195,8 +195,10 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     free = free_axes((gx, gy, gw, gh), pane_w, area_h)
 
     glass = cal.style == "glass"
-    bg_full = background(photos, sw, sh, u) if glass else None      # glass shows the background across the full width
-    canvas = (bg_full.crop((0, 0, pane_w, sh)) if glass else background(photos, pane_w, sh, u)).convert("RGBA")
+    # Glass: one softened, saturated backdrop for the whole screen, so the free areas around the photo,
+    # the info line and the sidebar all show the photo's colours the same way
+    glass_full = glass_backdrop(background(photos, sw, sh, u), u) if glass else None
+    canvas = (glass_full.crop((0, 0, pane_w, sh)) if glass else background(photos, pane_w, sh, u)).convert("RGBA")
 
     group = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
     for photo, r in zip(photos, rects):
@@ -212,13 +214,11 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     full = Image.new("RGB", (sw, sh))
     full.paste(canvas.convert("RGB"), (0, 0))
     if glass:
-        full.paste(glass_backdrop(bg_full.crop((pane_w, 0, sw, sh)), u), (pane_w, 0))
+        full.paste(glass_full.crop((pane_w, 0, sw, sh)), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
                           multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown)
     full.paste(side, (pane_w, 0), side)
     if info is not None:
         foot = render_footer(pane_w, foot_h, u, cal.style, *info)
-        if glass:
-            full.paste(glass_backdrop(bg_full.crop((0, area_h, pane_w, sh)), u), (0, area_h))
         full.paste(foot, (0, area_h), foot)
     return full
