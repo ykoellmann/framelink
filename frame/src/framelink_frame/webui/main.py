@@ -326,16 +326,32 @@ def api_weather():
     return jsonify(_current_config().weather.model_dump())
 
 
+@app.route("/api/weather/search")
+def api_weather_search():
+    q = request.args.get("q", "").strip()
+    if len(q) < 2:
+        return jsonify([])
+    try:
+        return jsonify(weather_api.search(q))
+    except httpx.HTTPError as e:
+        log.warning("Geocoding failed: %s", e)
+        return jsonify({"error": "Ortssuche nicht erreichbar"}), 502
+
+
 @app.route("/api/config/weather", methods=["POST"])
 def api_config_weather():
-    """Body: {enabled?: bool, place?: str}. A new place is looked up at Open-Meteo; unknown places are rejected."""
+    """Body: {enabled?: bool, place?: str, latitude?: float, longitude?: float}.
+    With coordinates (picked from the search) the place is taken as is; a bare name is looked up at Open-Meteo
+    (first hit); unknown places are rejected."""
     body = request.get_json(force=True, silent=True)
     if not isinstance(body, dict):
         return jsonify({"error": "JSON-Objekt erwartet"}), 400
     cfg = _current_config()
     data = cfg.weather.model_dump()
     place = str(body.get("place", data["place"])).strip()
-    if "place" in body and place != data["place"]:
+    if "latitude" in body and "longitude" in body:
+        data.update(place=place, latitude=body["latitude"], longitude=body["longitude"])
+    elif "place" in body and place != data["place"]:
         try:
             hit = weather_api.geocode(place) if place else None
         except httpx.HTTPError as e:

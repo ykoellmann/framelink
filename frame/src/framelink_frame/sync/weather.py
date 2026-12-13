@@ -28,13 +28,18 @@ def _get(url: str, **params) -> dict:
     return r.json()
 
 
+def search(name: str, count: int = 8) -> list[dict]:
+    """Places matching `name` (best first): [{place: "Name, Region, Land", latitude, longitude}]."""
+    res = _get(GEOCODE, name=name, count=count, language="de", format="json").get("results") or []
+    res.sort(key=lambda p: not p["name"].lower().startswith(name.strip().lower()))   # a place called like the query first, alternative names after
+    return [{"place": ", ".join(dict.fromkeys(filter(None, (p["name"], p.get("admin1"), p.get("country"))))),
+             "latitude": round(p["latitude"], 3), "longitude": round(p["longitude"], 3)} for p in res]
+
+
 def geocode(name: str) -> dict | None:
     """First place matching `name`: {place, latitude, longitude}; None if there is none."""
-    res = _get(GEOCODE, name=name, count=1, language="de", format="json").get("results") or []
-    if not res:
-        return None
-    p = res[0]
-    return {"place": p["name"], "latitude": round(p["latitude"], 3), "longitude": round(p["longitude"], 3)}
+    hits = search(name, 1)
+    return hits[0] if hits else None
 
 
 def fetch_days(lat: float, lon: float, tz: str) -> list[dict]:

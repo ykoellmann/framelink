@@ -288,6 +288,11 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
   pointer-events: none; white-space: nowrap; z-index: 200; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.hits { margin-top: -6px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.hit { display: block; width: 100%; text-align: left; background: var(--bg-card); border: none; color: var(--text); padding: 11px 12px; font-size: .9rem; cursor: pointer; }
+.hit + .hit { border-top: 1px solid var(--border-soft); }
+.hit:active { background: var(--bg-sunken); }
+.hit small { display: block; color: var(--text-3); font-size: .78rem; }
 .divider { height: 1px; background: var(--border-soft); margin: 14px 0; }
 
 @media (min-width: 700px) {
@@ -617,10 +622,11 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
     <div class="card">
       <div class="card-body">
         <div class="field">
-          <label for="wxPlace">Ort</label>
-          <input type="text" id="wxPlace" maxlength="80" autocomplete="off" placeholder="z. B. Hamburg">
+          <label for="wxPlace">Ort suchen</label>
+          <input type="text" id="wxPlace" maxlength="80" autocomplete="off" placeholder="Stadt eingeben, z. B. Hamburg">
         </div>
-        <button class="btn btn-primary btn-block" style="margin-top:0" id="wxSaveBtn">Ort speichern</button>
+        <div id="wxHits" class="hits" hidden></div>
+        <div class="row-sub" id="wxCurrent" style="margin-top:10px"></div>
       </div>
     </div>
   </section>
@@ -1078,8 +1084,8 @@ async function loadCalendar() {
 async function loadWeather() {
   const w = await api("/api/weather");
   document.getElementById("wxEnabled").checked = w.enabled;
-  document.getElementById("wxPlace").value = w.place || "";
-  document.getElementById("wxStatus").textContent = w.latitude == null ? "Noch kein Ort gewählt" : "Vorhersage von Open-Meteo.com";
+  document.getElementById("wxCurrent").textContent = w.latitude == null ? "Noch kein Ort gewählt" : "Aktueller Ort: " + w.place;
+  document.getElementById("wxStatus").textContent = "Vorhersage von Open-Meteo.com";
 }
 
 async function saveWeather(patch) {
@@ -1088,7 +1094,33 @@ async function saveWeather(patch) {
   await loadWeather();
 }
 document.getElementById("wxEnabled").addEventListener("change", e => saveWeather({ enabled: e.target.checked }));
-document.getElementById("wxSaveBtn").addEventListener("click", () => saveWeather({ place: document.getElementById("wxPlace").value }));
+
+// Ortssuche: Vorschläge beim Tippen, ein Tipp übernimmt Ort samt Koordinaten
+let _wxTimer = null, _wxHits = [];
+const wxBox = document.getElementById("wxHits");
+document.getElementById("wxPlace").addEventListener("input", e => {
+  clearTimeout(_wxTimer);
+  const q = e.target.value.trim();
+  if (q.length < 2) { wxBox.hidden = true; return; }
+  _wxTimer = setTimeout(async () => {
+    const r = await api("/api/weather/search?q=" + encodeURIComponent(q));
+    if (document.getElementById("wxPlace").value.trim() !== q) return;   // a newer search is under way
+    _wxHits = Array.isArray(r) ? r : [];
+    wxBox.hidden = false;
+    wxBox.innerHTML = r.error ? `<div class="cal-note err">${esc(r.error)}</div>`
+      : !_wxHits.length ? '<div class="cal-note">Nichts gefunden</div>'
+      : _wxHits.map((h, i) => { const [name, ...rest] = h.place.split(", ");
+          return `<button type="button" class="hit" data-i="${i}">${esc(name)}<small>${esc(rest.join(", "))}</small></button>`; }).join("");
+  }, 300);
+});
+wxBox.addEventListener("click", async e => {
+  const b = e.target.closest(".hit");
+  if (!b) return;
+  const h = _wxHits[+b.dataset.i];
+  wxBox.hidden = true;
+  document.getElementById("wxPlace").value = "";
+  await saveWeather({ place: h.place, latitude: h.latitude, longitude: h.longitude, enabled: true });
+});
 
 async function saveCalendarCfg(patch) {
   const r = await api("/api/config/calendar", { method: "POST", body: JSON.stringify(patch) });

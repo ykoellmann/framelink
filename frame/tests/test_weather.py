@@ -77,3 +77,38 @@ def test_webui_rejects_unknown_place_and_enabling_without_place(client):
     respx.get(weather.GEOCODE).mock(side_effect=httpx.ConnectError("x"))
     assert client.post("/api/config/weather", json={"place": "Berlin"}).status_code == 502
     assert "weather" not in yaml.safe_load(client.path.read_text()) or not yaml.safe_load(client.path.read_text())["weather"]["enabled"]
+
+
+GEO_MANY = {"results": [
+    {"name": "Hamburg", "admin1": "Hamburg", "country": "Deutschland", "latitude": 53.5507, "longitude": 10.0007},
+    {"name": "Hamburg", "admin1": "New York", "country": "USA", "latitude": 42.7159, "longitude": -78.8295},
+]}
+
+
+@respx.mock
+def test_search_returns_labelled_places_and_ignores_short_queries(client):
+    route = respx.get(weather.GEOCODE).respond(json=GEO_MANY)
+    r = client.get("/api/weather/search?q=hamb").get_json()
+    assert [p["place"] for p in r] == ["Hamburg, Deutschland", "Hamburg, New York, USA"]
+    assert r[1]["latitude"] == 42.716
+    assert route.calls[0].request.url.params["count"] == "8"
+    assert client.get("/api/weather/search?q=h").get_json() == [] and route.call_count == 1
+    respx.get(weather.GEOCODE).mock(side_effect=httpx.ConnectError("x"))
+    assert client.get("/api/weather/search?q=hamb").status_code == 502
+
+
+def test_picked_place_is_saved_with_its_coordinates_without_a_lookup(client):
+    r = client.post("/api/config/weather", json={"place": "Hamburg, New York, USA", "latitude": 42.716, "longitude": -78.83, "enabled": True})
+    assert r.status_code == 200
+    saved = yaml.safe_load(client.path.read_text())["weather"]
+    assert saved == {"enabled": True, "place": "Hamburg, New York, USA", "latitude": 42.716, "longitude": -78.83}
+    assert client.done.wait(2)
+    assert client.post("/api/config/weather", json={"place": "X", "latitude": 99, "longitude": 0}).status_code == 400
+
+
+@respx.mock
+def test_search_puts_places_named_like_the_query_first():
+    respx.get(weather.GEOCODE).respond(json={"results": [
+        {"name": "Wejherowo", "country": "Polen", "latitude": 54.6, "longitude": 18.2},
+        {"name": "Neustadt", "country": "Deutschland", "latitude": 51.4, "longitude": 10.4}]})
+    assert [p["place"] for p in weather.search("neustadt")] == ["Neustadt, Deutschland", "Wejherowo, Polen"]
