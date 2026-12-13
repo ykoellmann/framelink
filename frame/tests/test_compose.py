@@ -109,16 +109,36 @@ def test_softer_edge_changes_pixels_only_where_there_is_free_space(photos):
 
 @pytest.mark.parametrize("style,panel", [("dark", (17, 19, 23)), ("light", (246, 247, 249))])
 @pytest.mark.parametrize("fmt", ["4:3", "16:9", "portrait", "pair"])
-def test_info_line_has_its_own_strip_for_every_format(photos, style, panel, fmt):
+def test_info_line_is_one_panel_with_the_sidebar(photos, style, panel, fmt):
     size = (1280, 720)
-    pane_w, foot = round(size[0] * .75), round(compose.FOOT_H_U * size[0] / 100)
+    pane_w = round(size[0] * .75)
     cal = CalendarConfig(enabled=True, style=style, edge="hard")
     img = compose.compose_slot(photos[fmt], size, cal, [], TODAY, info=(["Sommer in Italien", "Lena"], ["14. Juli 2024", "Rom"]))
-    assert img.getpixel((pane_w // 2, size[1] - foot // 2)) == panel          # Streifen in der Farbe der Leiste
-    assert img.getpixel((pane_w // 2, size[1] - foot - 3)) != panel           # direkt darüber das Foto
-    # die Schrift steht im Streifen: links und rechts weicht etwas vom Grund ab
-    left = img.crop((0, size[1] - foot, pane_w // 2, size[1])).getcolors(10000)
-    assert len(left) > 2
+    assert img.getpixel((pane_w // 2, size[1] - 3)) == panel                  # Streifen in der Farbe der Leiste
+    assert img.getpixel((pane_w // 2, 5)) != panel                            # oben das Foto
+    assert img.getpixel((pane_w - 3, size[1] - 3)) == img.getpixel((pane_w + 3, size[1] - 3))   # keine Naht
+    fh = compose.foot_height([compose._aspect(p) for p in photos[fmt]], pane_w, size[1], size[0] / 100)
+    left = img.crop((0, size[1] - fh, pane_w // 2, size[1])).getcolors(10000)
+    assert len(left) > 2                                                      # die Schrift steht im Streifen
+
+
+def test_glass_panel_has_no_edge_line_between_sidebar_and_info_line(photos):
+    size = (1280, 720)
+    pane_w = round(size[0] * .75)
+    cal = CalendarConfig(enabled=True, style="glass", edge="hard")
+    img = compose.compose_slot(photos["portrait"], size, cal, [], TODAY, info=(["A"], ["B"]))
+    foot = round(compose.FOOT_H_U * size[0] / 100)
+    # Kante der Leiste: oben sichtbar, im Bereich der Infozeile nicht mehr
+    assert img.getpixel((pane_w, 100)) != img.getpixel((pane_w - 2, 100))
+    assert img.getpixel((pane_w, size[1] - foot // 2 - 20)) == img.getpixel((pane_w + 2, size[1] - foot // 2 - 20))
+
+
+def test_info_line_grows_to_fill_what_the_photos_leave_free():
+    u = 12.8
+    base = round(compose.FOOT_H_U * u)
+    assert compose.foot_height([.75, .75], 960, 720, u) > base                # Paar Hochformat lässt etwas frei
+    assert compose.foot_height([.75], 960, 720, u) == base                    # Hochformat füllt die Höhe
+    assert compose.foot_height([1.78], 960, 720, u) == base + round(compose.FOOT_GROW_U * u)   # wächst nur bis zum Deckel
 
 
 def test_no_info_means_the_photos_use_the_full_height(photos):

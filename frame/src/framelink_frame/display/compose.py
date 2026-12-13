@@ -15,7 +15,8 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 from ..sidebar import render_sidebar
 from . import renderer
-from .footer import FOOT_H_U, render_footer
+from ..sidebar.theme import THEMES
+from .footer import FOOT_GROW_U, FOOT_H_U, render_footer
 
 PANE_FRACTION = 0.75
 PAIR_GAP = 0.005            # gap between the two photos of a pair, as a share of the group width
@@ -166,6 +167,13 @@ def glass_backdrop(bg_region: Image.Image, u: float) -> Image.Image:
 # Whole slot
 # ---------------------------------------------------------------------------
 
+def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
+    """Height of the info line: its minimum, plus (up to FOOT_GROW_U) the space the photos leave free above it."""
+    base = round(FOOT_H_U * u)
+    free = (sh - base) - group_box(plan_layout(aspects, pane_w, sh - base))[3]
+    return base + max(0, min(free, round(FOOT_GROW_U * u)))
+
+
 def _aspect(path: Path) -> float:
     with Image.open(path) as im:
         return im.width / im.height
@@ -184,9 +192,10 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     pane_w = round(sw * PANE_FRACTION)
     side_w = sw - pane_w
 
-    foot_h = round(FOOT_H_U * u) if info is not None else 0
+    aspects = [_aspect(p) for p in paths]
+    foot_h = foot_height(aspects, pane_w, sh, u) if info is not None else 0
     area_h = sh - foot_h                                  # photos live above the info line
-    rects = plan_layout([_aspect(p) for p in paths], pane_w, area_h)
+    rects = plan_layout(aspects, pane_w, area_h)
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
         for p, r in zip(paths, rects)
@@ -217,6 +226,10 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         full.paste(glass_full.crop((pane_w, 0, sw, sh)), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
                           multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown)
+    if info is not None and glass:
+        # Sidebar and info line are one L-shaped panel: its edge line follows the L, not the seam between them
+        side = side.copy()
+        side.paste(Image.new("RGBA", (1, foot_h), THEMES["glass"].panel), (0, area_h))
     full.paste(side, (pane_w, 0), side)
     if info is not None:
         foot = render_footer(pane_w, foot_h, u, cal.style, *info)
