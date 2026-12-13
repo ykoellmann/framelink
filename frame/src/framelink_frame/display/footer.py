@@ -1,0 +1,49 @@
+"""Info line under the photos (calendar layout): album and person on the left, date and place on the right.
+
+Drawn with Pillow in the calendar's style (dark / glass / light), so it reads as one piece with the sidebar.
+"""
+from __future__ import annotations
+
+from PIL import Image
+
+from ..sidebar import fonts
+from ..sidebar.paint import _tx, rect
+from ..sidebar.theme import THEMES
+
+FOOT_H_U = 6.5      # height in u (screen width / 100): a pair of 3:4 portraits fills the area above almost exactly
+TEXT_U = 1.6        # font size in u
+MARGIN_U = 2.0      # distance of the text from the left and right edge in u
+SEP = "  ·  "
+
+
+def _fit(parts: list[str], px: float, max_w: float):
+    """(primary, secondary) strings that fit max_w; the secondary part is cut first."""
+    parts = [p for p in parts if p]
+    if not parts:
+        return "", "", 0.0
+    f = fonts.get("inter", 600, px)
+    head, tail = parts[0], SEP.join(parts[1:])
+    hw = f.getlength(head)
+    if hw > max_w or not tail:
+        head, hw = fonts.ellipsize(f, head, max_w)
+        return head, "", hw
+    tail = SEP + tail
+    tail, tw = fonts.ellipsize(fonts.get("inter", 500, px), tail, max_w - hw)
+    return head, tail, hw + tw
+
+
+def render_footer(w: int, h: int, u: float, style: str, left: list[str], right: list[str]) -> Image.Image:
+    """RGBA strip w x h. `left` / `right` are the parts of each side (first one bold, the rest dimmed)."""
+    t = THEMES[style]
+    img = Image.new("RGBA", (w, h), t.panel)
+    if style == "glass" and t.edge:
+        rect(img, 0, 0, w, 1, t.edge)
+    px, m, cy = TEXT_U * u, MARGIN_U * u, h / 2
+    half = w / 2 - m - u
+    for parts, side in ((left, "l"), (right, "r")):
+        head, tail, tw = _fit(parts, px, half)
+        x = m if side == "l" else w - m - tw
+        _tx(img, x, cy, head, "inter", 600, px, t.fg, 1.25)
+        if tail:
+            _tx(img, x + fonts.get("inter", 600, px).getlength(head), cy, tail, "inter", 500, px, t.dim, 1.25)
+    return img

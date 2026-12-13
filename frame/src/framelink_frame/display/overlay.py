@@ -76,6 +76,22 @@ def _build_text(photo: PhotoMeta) -> str:
     return "  ·  ".join(parts)
 
 
+def slot_info(primary_guid: str, all_metadata: dict[str, PhotoMeta] | None = None) -> tuple[list[str], list[str]] | None:
+    """Calendar layout: (left, right) parts of the info line, None if the overlay is off.
+
+    Left: album and person, right: date and place; each only if its field is enabled and known.
+    """
+    if not _cfg_mod.config.overlay.enabled:
+        return None
+    photo = (all_metadata if all_metadata is not None else load_metadata()).get(primary_guid)
+    if not photo:
+        return [], []
+    f = _cfg_mod.config.overlay.fields
+    left = [photo.album_name if f.album_name else "", (photo.owner_first or photo.owner_last) if f.owner else ""]
+    right = [_format_date(photo.captured_at) if f.date else "", _get_location(photo) if f.location else ""]
+    return [p for p in left if p], [p for p in right if p]
+
+
 def draw_overlay(
     surface,
     primary_guid: str,

@@ -15,9 +15,10 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 from ..sidebar import render_sidebar
 from . import renderer
+from .footer import FOOT_H_U, render_footer
 
 PANE_FRACTION = 0.75
-PAIR_GAP = 0.012            # gap between the two photos of a pair, as a share of the group width
+PAIR_GAP = 0.005            # gap between the two photos of a pair, as a share of the group width
 BG_BLUR_U = 3.0             # background blur sigma (u)
 BG_BRIGHTNESS = 0.7
 MIRROR_BLUR_U = 2.0
@@ -171,23 +172,27 @@ def _aspect(path: Path) -> float:
 
 
 def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, today: date,
-                 weather: dict | None = None, show_time: bool = False) -> Image.Image:
+                 weather: dict | None = None, show_time: bool = False, info: tuple | None = None) -> Image.Image:
     """
     Render a photo slot (one photo or a portrait pair) plus the calendar sidebar.
     `cal` is the CalendarConfig; `entries` the registry entries from calendar.json.
+    `info` = (left parts, right parts) of the info line: it gets its own strip under the photos, the same
+    for every photo format. None = no info line (overlay off), the photos use the full height.
     """
     sw, sh = size
     u = sw / 100
     pane_w = round(sw * PANE_FRACTION)
     side_w = sw - pane_w
 
-    rects = plan_layout([_aspect(p) for p in paths], pane_w, sh)
+    foot_h = round(FOOT_H_U * u) if info is not None else 0
+    area_h = sh - foot_h                                  # photos live above the info line
+    rects = plan_layout([_aspect(p) for p in paths], pane_w, area_h)
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
         for p, r in zip(paths, rects)
     ]
     gx, gy, gw, gh = group_box(rects)
-    free = free_axes((gx, gy, gw, gh), pane_w, sh)
+    free = free_axes((gx, gy, gw, gh), pane_w, area_h)
 
     glass = cal.style == "glass"
     bg_full = background(photos, sw, sh, u) if glass else None      # glass shows the background across the full width
@@ -198,7 +203,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         group.paste(photo, (r[0] - gx, r[1] - gy))
     fe = round(EDGE_FEATHER_U[cal.edge] * u)
     if cal.edge == "mirror" and any(free):
-        canvas = Image.alpha_composite(canvas, mirror_layer(group, (gx, gy), (pane_w, sh), free, u, fe))
+        canvas.alpha_composite(mirror_layer(group, (gx, gy), (pane_w, area_h), free, u, fe))
     if fe and any(free):
         mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0)
         group.putalpha(ImageChops.multiply(group.getchannel("A"), mask))
@@ -211,4 +216,9 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
                           multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown)
     full.paste(side, (pane_w, 0), side)
+    if info is not None:
+        foot = render_footer(pane_w, foot_h, u, cal.style, *info)
+        if glass:
+            full.paste(glass_backdrop(bg_full.crop((0, area_h, pane_w, sh)), u), (0, area_h))
+        full.paste(foot, (0, area_h), foot)
     return full

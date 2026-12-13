@@ -105,3 +105,43 @@ def test_softer_edge_changes_pixels_only_where_there_is_free_space(photos):
     assert ImageChops.difference(render("hard", "4:3"), render("softer", "4:3")).getbbox() is None
     # a 16:9 photo leaves free space above and below: the feathered edge differs from the hard one
     assert ImageChops.difference(render("hard", "16:9"), render("softer", "16:9")).getbbox() is not None
+
+
+@pytest.mark.parametrize("style,panel", [("dark", (17, 19, 23)), ("light", (246, 247, 249))])
+@pytest.mark.parametrize("fmt", ["4:3", "16:9", "portrait", "pair"])
+def test_info_line_has_its_own_strip_for_every_format(photos, style, panel, fmt):
+    size = (1280, 720)
+    pane_w, foot = round(size[0] * .75), round(compose.FOOT_H_U * size[0] / 100)
+    cal = CalendarConfig(enabled=True, style=style, edge="hard")
+    img = compose.compose_slot(photos[fmt], size, cal, [], TODAY, info=(["Sommer in Italien", "Lena"], ["14. Juli 2024", "Rom"]))
+    assert img.getpixel((pane_w // 2, size[1] - foot // 2)) == panel          # Streifen in der Farbe der Leiste
+    assert img.getpixel((pane_w // 2, size[1] - foot - 3)) != panel           # direkt darüber das Foto
+    # die Schrift steht im Streifen: links und rechts weicht etwas vom Grund ab
+    left = img.crop((0, size[1] - foot, pane_w // 2, size[1])).getcolors(10000)
+    assert len(left) > 2
+
+
+def test_no_info_means_the_photos_use_the_full_height(photos):
+    size = (640, 360)
+    cal = CalendarConfig(enabled=True, style="dark", edge="hard")
+    img = compose.compose_slot(photos["16:9"], size, cal, [], TODAY)
+    assert img.getpixel((200, size[1] - 3)) != (17, 19, 23)
+
+
+def test_pair_gap_is_narrow():
+    rects = compose.plan_layout([.75, .75], 1440, 1080 - 125)
+    gap = rects[1][0] - (rects[0][0] + rects[0][2])
+    assert 0 < gap <= 0.006 * 1440
+
+
+def test_slot_info_follows_the_overlay_fields(monkeypatch):
+    from datetime import datetime
+    from types import SimpleNamespace
+    from framelink_frame.display import overlay
+    photo = SimpleNamespace(album_name="Italien", owner_first="Lena", owner_last="K", captured_at=datetime(2024, 7, 14), lat=None, lon=None)
+    cfg = SimpleNamespace(overlay=SimpleNamespace(enabled=True, fields=SimpleNamespace(album_name=True, owner=False, date=True, location=True)))
+    monkeypatch.setattr(overlay._cfg_mod, "config", cfg)
+    assert overlay.slot_info("g", {"g": photo}) == (["Italien"], ["14. Juli 2024"])
+    assert overlay.slot_info("zzz", {"g": photo}) == ([], [])
+    cfg.overlay.enabled = False
+    assert overlay.slot_info("g", {"g": photo}) is None

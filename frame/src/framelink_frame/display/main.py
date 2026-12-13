@@ -279,11 +279,10 @@ class DisplayService:
                     log.warning("Image(s) missing for %s — skipping slot", guids)
                     return None
                 cal = self.config.calendar
+                info = self.overlay.slot_info(guids[0], self.metadata)
                 pil_img = compose.compose_slot(paths, (w, h), cal, self.cal_entries, today_in(cal.timezone),
-                                              self.cal_weather, self.config.overlay.clock)
+                                              self.cal_weather, self.config.overlay.clock, info)
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
-                self.overlay.draw_overlay(surf, guids[0], w, h, self.metadata,
-                                          area_w=round(w * compose.PANE_FRACTION))
                 return surf, guids[0]
 
             if slot["type"] == "single":
