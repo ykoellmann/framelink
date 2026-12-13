@@ -35,7 +35,7 @@ _DIV = 8                    # blur resolution divisor
 # Geometry
 # ---------------------------------------------------------------------------
 
-def plan_layout(aspects: list[float], pane_w: int, pane_h: int, bottom: bool = False) -> list[tuple[int, int, int, int]]:
+def plan_layout(aspects: list[float], pane_w: int, pane_h: int, valign: str = "center") -> list[tuple[int, int, int, int]]:
     """
     Rectangles (x, y, w, h) in pane coordinates. All photos share one height; the group
     (two photos get a 1.2 % gap) is fitted into the pane without cropping and centred.
@@ -51,7 +51,8 @@ def plan_layout(aspects: list[float], pane_w: int, pane_h: int, bottom: bool = F
     photos_w = gw - gap * (n - 1)
     widths = [round(photos_w * a / sum(aspects)) for a in aspects]
     widths[-1] = photos_w - sum(widths[:-1])        # absorb rounding in the last photo
-    x, y = (pane_w - gw) // 2, (pane_h - gh) if bottom else (pane_h - gh) // 2   # bottom: flush with the info line
+    x = (pane_w - gw) // 2
+    y = {"top": 0, "bottom": pane_h - gh}.get(valign, (pane_h - gh) // 2)   # top / bottom: flush with the info line
     rects = []
     for w in widths:
         rects.append((x, y, w, gh))
@@ -90,7 +91,7 @@ def _ramp(n: int, r: int) -> bytes:
 
 
 @functools.lru_cache(maxsize=8)
-def feather_mask(w: int, h: int, rx: int, ry: int, fade_bottom: bool = True) -> Image.Image:
+def feather_mask(w: int, h: int, rx: int, ry: int, fade_bottom: bool = True, fade_top: bool = True) -> Image.Image:
     """L mask for a w x h photo group: 0 at the border, 255 inside, ramp widths rx / ry (0 = hard). Do not modify."""
     white = Image.new("L", (w, h), 255)
     mx = Image.frombytes("L", (w, 1), _ramp(w, rx)).resize((w, h), Image.NEAREST) if rx else white
@@ -98,6 +99,9 @@ def feather_mask(w: int, h: int, rx: int, ry: int, fade_bottom: bool = True) -> 
     if ry and not fade_bottom:
         r = min(ry, h // 2)
         ramp[h - r:] = b"\xff" * r
+    if ry and not fade_top:
+        r = min(ry, h // 2)
+        ramp[:r] = b"\xff" * r
     my = Image.frombytes("L", (1, h), bytes(ramp)).resize((w, h), Image.NEAREST) if ry else white
     return ImageChops.multiply(mx, my)
 
@@ -184,12 +188,13 @@ def _aspect(path: Path) -> float:
 
 
 def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, today: date,
-                 weather: dict | None = None, show_time: bool = False, info: tuple | None = None) -> Image.Image:
+                 weather: dict | None = None, show_time: bool = False, info: tuple | None = None,
+                 info_top: bool = False) -> Image.Image:
     """
     Render a photo slot (one photo or a portrait pair) plus the calendar sidebar.
     `cal` is the CalendarConfig; `entries` the registry entries from calendar.json.
     `info` = (left parts, right parts) of the info line: it gets its own strip under the photos, the same
-    for every photo format. None = no info line (overlay off), the photos use the full height.
+    for every photo format, at the bottom or (`info_top`) at the top. None = no info line (overlay off).
     """
     sw, sh = size
     u = sw / 100
@@ -199,13 +204,15 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     aspects = [_aspect(p) for p in paths]
     foot_h = foot_height(aspects, pane_w, sh, u) if info is not None else 0
     area_h = sh - foot_h                                  # photos live above the info line
-    rects = plan_layout(aspects, pane_w, area_h, bottom=info is not None)
+    y0 = foot_h if info_top else 0                        # top of the photo area
+    rects = [(x, y + y0, w, h) for x, y, w, h in
+             plan_layout(aspects, pane_w, area_h, valign=("top" if info_top else "bottom") if info is not None else "center")]
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
         for p, r in zip(paths, rects)
     ]
     gx, gy, gw, gh = group_box(rects)
-    free = free_axes((gx, gy, gw, gh), pane_w, area_h)
+    free = free_axes((gx, gy - y0, gw, gh), pane_w, area_h)
 
     glass = cal.style == "glass"
     # Glass: one softened, saturated backdrop for the whole screen, so the free areas around the photo,
@@ -218,9 +225,10 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         group.paste(photo, (r[0] - gx, r[1] - gy))
     fe = round(EDGE_FEATHER_U[cal.edge] * u)
     if cal.edge == "mirror" and any(free):
-        canvas.alpha_composite(mirror_layer(group, (gx, gy), (pane_w, area_h), free, u, fe))
+        canvas.alpha_composite(mirror_layer(group, (gx, gy - y0), (pane_w, area_h), free, u, fe), (0, y0))
     if fe and any(free):
-        mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0, fade_bottom=info is None)
+        mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0, fade_bottom=info is None or info_top,
+                            fade_top=info is None or not info_top)
         group.putalpha(ImageChops.multiply(group.getchannel("A"), mask))
     canvas.alpha_composite(group, (gx, gy))
 
@@ -233,9 +241,9 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     if info is not None and glass:
         # Sidebar and info line are one L-shaped panel: its edge line follows the L, not the seam between them
         side = side.copy()
-        side.paste(Image.new("RGBA", (1, foot_h), THEMES["glass"].panel), (0, area_h))
+        side.paste(Image.new("RGBA", (1, foot_h), THEMES["glass"].panel), (0, 0 if info_top else area_h))
     full.paste(side, (pane_w, 0), side)
     if info is not None:
-        foot = render_footer(pane_w, foot_h, u, cal.style, *info)
-        full.paste(foot, (0, area_h), foot)
+        foot = render_footer(pane_w, foot_h, u, cal.style, *info, top=info_top)
+        full.paste(foot, (0, 0 if info_top else area_h), foot)
     return full

@@ -168,7 +168,7 @@ def test_slot_info_follows_the_overlay_fields(monkeypatch):
 
 
 def test_wide_photo_sits_flush_on_the_info_line():
-    rects = compose.plan_layout([16 / 9], 960, 600, bottom=True)
+    rects = compose.plan_layout([16 / 9], 960, 600, valign="bottom")
     assert rects[0][1] + rects[0][3] == 600 and rects[0][1] > 0
     assert compose.plan_layout([16 / 9], 960, 600)[0][1] == (600 - rects[0][3]) // 2
 
@@ -186,3 +186,17 @@ def test_a_long_right_side_may_use_the_room_a_short_left_side_leaves():
     right = [x for x in range(720, 1440) if any(f.getpixel((x, y))[:3] != (17, 19, 23) for y in range(77))]
     assert right and max(right) < 1440 - 2 * 19.2 + 2         # bleibt im Rand
     assert footer._fit(["27. August 2026", "Provinz Västra Götaland, Schweden"], 1.6 * 19.2, 1e9)[1].endswith("Schweden")
+
+
+@pytest.mark.parametrize("style,panel", [("dark", (17, 19, 23)), ("light", (246, 247, 249))])
+@pytest.mark.parametrize("fmt", ["16:9", "portrait", "pair"])
+def test_info_line_on_top_mirrors_the_bottom_layout(photos, style, panel, fmt):
+    size = (1280, 720)
+    pane_w = round(size[0] * .75)
+    cal = CalendarConfig(enabled=True, style=style, edge="hard")
+    img = compose.compose_slot(photos[fmt], size, cal, [], TODAY, info=(["A"], ["B"]), info_top=True)
+    assert img.getpixel((pane_w // 2, 3)) == panel                              # Streifen oben
+    assert img.getpixel((pane_w // 2, size[1] - 5)) != panel                    # unten das Foto
+    assert img.getpixel((pane_w - 3, 3)) == img.getpixel((pane_w + 3, 3))       # keine Naht zur Leiste
+    foot = compose.foot_height([compose._aspect(p) for p in photos[fmt]], pane_w, size[1], size[0] / 100)
+    assert img.getpixel((pane_w // 2, foot + 2)) != panel                       # direkt darunter beginnt das Foto

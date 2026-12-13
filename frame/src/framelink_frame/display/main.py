@@ -281,7 +281,8 @@ class DisplayService:
                 cal = self.config.calendar
                 info = self.overlay.slot_info(guids[0], self.metadata)
                 pil_img = compose.compose_slot(paths, (w, h), cal, self.cal_entries, today_in(cal.timezone),
-                                              self.cal_weather, self.config.overlay.clock, info)
+                                              self.cal_weather, self.config.overlay.clock, info,
+                                              self.config.overlay.position == "top")
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
                 return surf, guids[0]
 
