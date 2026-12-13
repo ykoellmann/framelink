@@ -133,12 +133,15 @@ def test_glass_panel_has_no_edge_line_between_sidebar_and_info_line(photos):
     assert img.getpixel((pane_w, size[1] - foot // 2 - 20)) == img.getpixel((pane_w + 2, size[1] - foot // 2 - 20))
 
 
-def test_info_line_grows_to_fill_what_the_photos_leave_free():
+def test_photo_is_centred_and_the_info_line_fills_its_band():
     u = 12.8
     base = round(compose.FOOT_H_U * u)
-    assert compose.foot_height([.75, .75], 960, 720, u) > base                # Paar Hochformat lässt etwas frei
     assert compose.foot_height([.75], 960, 720, u) == base                    # Hochformat füllt die Höhe
-    assert compose.foot_height([1.78], 960, 720, u) == base + round(compose.FOOT_GROW_U * u)   # wächst nur bis zum Deckel
+    for asp in ([.75, .75], [1.78], [1.5]):
+        band = compose.foot_height(asp, 960, 720, u)
+        gh = compose.group_box(compose.plan_layout(asp, 960, 720 - 2 * base))[3]
+        assert band >= base and abs(band - (720 - gh) // 2) <= 1              # Band oben = Band unten
+    assert compose.foot_height([1.78], 960, 720, u) > compose.foot_height([1.5], 960, 720, u)
 
 
 def test_no_info_means_the_photos_use_the_full_height(photos):
@@ -165,12 +168,6 @@ def test_slot_info_follows_the_overlay_fields(monkeypatch):
     assert overlay.slot_info("zzz", {"g": photo}) == ([], [])
     cfg.overlay.enabled = False
     assert overlay.slot_info("g", {"g": photo}) is None
-
-
-def test_wide_photo_sits_flush_on_the_info_line():
-    rects = compose.plan_layout([16 / 9], 960, 600, valign="bottom")
-    assert rects[0][1] + rects[0][3] == 600 and rects[0][1] > 0
-    assert compose.plan_layout([16 / 9], 960, 600)[0][1] == (600 - rects[0][3]) // 2
 
 
 def test_feather_mask_can_keep_the_bottom_edge_hard():
@@ -200,3 +197,13 @@ def test_info_line_on_top_mirrors_the_bottom_layout(photos, style, panel, fmt):
     assert img.getpixel((pane_w - 3, 3)) == img.getpixel((pane_w + 3, 3))       # keine Naht zur Leiste
     foot = compose.foot_height([compose._aspect(p) for p in photos[fmt]], pane_w, size[1], size[0] / 100)
     assert img.getpixel((pane_w // 2, foot + 2)) != panel                       # direkt darunter beginnt das Foto
+
+
+def test_photo_sits_in_the_middle_of_the_screen_with_an_info_line(photos):
+    size = (1280, 720)
+    cal = CalendarConfig(enabled=True, style="dark", edge="hard")
+    for top in (False, True):
+        img = compose.compose_slot(photos["16:9"], size, cal, [], TODAY, info=(["A"], ["B"]), info_top=top)
+        col = [img.getpixel((400, y)) for y in range(size[1])]
+        ys = [y for y, c in enumerate(col) if sum(abs(a - b) for a, b in zip(c, (60, 140, 200))) < 24]   # Farbe des Fotos (JPEG ungenau)
+        assert abs(ys[0] - (size[1] - 1 - ys[-1])) <= 2                      # oben und unten gleich viel Rand

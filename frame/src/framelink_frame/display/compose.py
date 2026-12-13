@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 from ..sidebar import render_sidebar
 from . import renderer
 from ..sidebar.theme import THEMES
-from .footer import FOOT_GROW_U, FOOT_H_U, render_footer
+from .footer import FOOT_H_U, render_footer
 
 PANE_FRACTION = 0.75
 PAIR_GAP = 0.005            # gap between the two photos of a pair, as a share of the group width
@@ -35,7 +35,7 @@ _DIV = 8                    # blur resolution divisor
 # Geometry
 # ---------------------------------------------------------------------------
 
-def plan_layout(aspects: list[float], pane_w: int, pane_h: int, valign: str = "center") -> list[tuple[int, int, int, int]]:
+def plan_layout(aspects: list[float], pane_w: int, pane_h: int) -> list[tuple[int, int, int, int]]:
     """
     Rectangles (x, y, w, h) in pane coordinates. All photos share one height; the group
     (two photos get a 1.2 % gap) is fitted into the pane without cropping and centred.
@@ -51,8 +51,7 @@ def plan_layout(aspects: list[float], pane_w: int, pane_h: int, valign: str = "c
     photos_w = gw - gap * (n - 1)
     widths = [round(photos_w * a / sum(aspects)) for a in aspects]
     widths[-1] = photos_w - sum(widths[:-1])        # absorb rounding in the last photo
-    x = (pane_w - gw) // 2
-    y = {"top": 0, "bottom": pane_h - gh}.get(valign, (pane_h - gh) // 2)   # top / bottom: flush with the info line
+    x, y = (pane_w - gw) // 2, (pane_h - gh) // 2
     rects = []
     for w in widths:
         rects.append((x, y, w, gh))
@@ -176,10 +175,11 @@ def glass_backdrop(bg_region: Image.Image, u: float) -> Image.Image:
 # ---------------------------------------------------------------------------
 
 def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
-    """Height of the info line: its minimum, plus (up to FOOT_GROW_U) the space the photos leave free above it."""
+    """Height of the info line. The photos are centred on the screen, so the free height splits evenly into a band
+    above and one below; the info line fills its band (at least its minimum height), the other band stays empty."""
     base = round(FOOT_H_U * u)
-    free = (sh - base) - group_box(plan_layout(aspects, pane_w, sh - base))[3]
-    return base + max(0, min(free, round(FOOT_GROW_U * u)))
+    gh = group_box(plan_layout(aspects, pane_w, sh - 2 * base))[3]
+    return (sh - gh) // 2
 
 
 def _aspect(path: Path) -> float:
@@ -203,16 +203,15 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
 
     aspects = [_aspect(p) for p in paths]
     foot_h = foot_height(aspects, pane_w, sh, u) if info is not None else 0
-    area_h = sh - foot_h                                  # photos live above the info line
-    y0 = foot_h if info_top else 0                        # top of the photo area
-    rects = [(x, y + y0, w, h) for x, y, w, h in
-             plan_layout(aspects, pane_w, area_h, valign=("top" if info_top else "bottom") if info is not None else "center")]
+    area_h = sh - foot_h                                  # where a bottom info line starts
+    pad = round(FOOT_H_U * u) if info is not None else 0  # photos are centred, leaving room for the minimum line on both sides
+    rects = [(x, y + pad, w, h) for x, y, w, h in plan_layout(aspects, pane_w, sh - 2 * pad)]
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
         for p, r in zip(paths, rects)
     ]
     gx, gy, gw, gh = group_box(rects)
-    free = free_axes((gx, gy - y0, gw, gh), pane_w, area_h)
+    free = free_axes((gx, gy, gw, gh), pane_w, sh)
 
     glass = cal.style == "glass"
     # Glass: one softened, saturated backdrop for the whole screen, so the free areas around the photo,
@@ -225,7 +224,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         group.paste(photo, (r[0] - gx, r[1] - gy))
     fe = round(EDGE_FEATHER_U[cal.edge] * u)
     if cal.edge == "mirror" and any(free):
-        canvas.alpha_composite(mirror_layer(group, (gx, gy - y0), (pane_w, area_h), free, u, fe), (0, y0))
+        canvas.alpha_composite(mirror_layer(group, (gx, gy), (pane_w, sh), free, u, fe))
     if fe and any(free):
         mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0, fade_bottom=info is None or info_top,
                             fade_top=info is None or not info_top)
