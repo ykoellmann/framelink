@@ -233,6 +233,8 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     glass_full = glass_backdrop(background(photos, sw, sh, u), u) if glass else None
     canvas = (glass_full.crop((0, 0, pane_w, sh)).convert("RGBA") if glass
               else Image.new("RGBA", (pane_w, sh), THEMES[cal.style].panel))
+    if glass:   # the same tint the sidebar has, so free areas, info line and sidebar are one surface
+        canvas.alpha_composite(Image.new("RGBA", canvas.size, THEMES["glass"].panel))
 
     group = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
     for photo, r in zip(photos, rects):
@@ -252,12 +254,11 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         full.paste(glass_full.crop((pane_w, 0, sw, sh)), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
                           multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown)
-    if info is not None and glass:
-        # Sidebar and info line are one L-shaped panel: its edge line follows the L, not the seam between them
+    if glass:   # one continuous surface: no edge line between the sidebar and the photo area
         side = side.copy()
-        side.paste(Image.new("RGBA", (1, foot_h), THEMES["glass"].panel), (0, 0 if info_top else area_h))
+        side.paste(Image.new("RGBA", (1, sh), THEMES["glass"].panel), (0, 0))
     full.paste(side, (pane_w, 0), side)
     if info is not None:
-        foot = render_footer(pane_w, foot_h, u, cal.style, *info, top=info_top)
+        foot = render_footer(pane_w, foot_h, u, cal.style, *info)
         full.paste(foot, (0, 0 if info_top else area_h), foot)
     return full

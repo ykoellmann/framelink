@@ -122,15 +122,16 @@ def test_info_line_is_one_panel_with_the_sidebar(photos, style, panel, fmt):
     assert len(left) > 2                                                      # die Schrift steht im Streifen
 
 
-def test_glass_panel_has_no_edge_line_between_sidebar_and_info_line(photos):
+def test_glass_is_one_surface_without_edge_lines(photos):
     size = (1280, 720)
     pane_w = round(size[0] * .75)
     cal = CalendarConfig(enabled=True, style="glass", edge="hard")
     img = compose.compose_slot(photos["portrait"], size, cal, [], TODAY, info=(["A"], ["B"]))
-    foot = round(compose.FOOT_H_U * size[0] / 100)
-    # Kante der Leiste: oben sichtbar, im Bereich der Infozeile nicht mehr
-    assert img.getpixel((pane_w, 100)) != img.getpixel((pane_w - 2, 100))
-    assert img.getpixel((pane_w, size[1] - foot // 2 - 20)) == img.getpixel((pane_w + 2, size[1] - foot // 2 - 20))
+    near = lambda a, b: max(abs(x - y) for x, y in zip(a, b)) <= 3            # noqa: E731
+    for y in (100, size[1] - 20):                                             # an der Kante der Leiste, oben und unten
+        assert near(img.getpixel((pane_w - 1, y)), img.getpixel((pane_w + 1, y)))
+    # die freie Fläche neben dem Foto hat dieselbe Tönung wie die Infozeile
+    assert near(img.getpixel((10, 300)), img.getpixel((10, size[1] - 5)))
 
 
 def test_free_band_is_thin_first_then_grows_up_to_the_info_band_then_both_grow():
@@ -182,7 +183,7 @@ def test_a_long_right_side_may_use_the_room_a_short_left_side_leaves():
     f = footer.render_footer(1440, 77, 19.2, "dark", ["Yannik"], ["27. August 2026", "Provinz Västra Götaland, Schweden"])
     g = footer.render_footer(1440, 77, 19.2, "dark", ["Yannik"], ["27. August 2026", "Provinz Västra Götaland, Schweden"])
     assert f.tobytes() == g.tobytes()
-    right = [x for x in range(720, 1440) if any(f.getpixel((x, y))[:3] != (17, 19, 23) for y in range(77))]
+    right = [x for x in range(720, 1440) if any(f.getpixel((x, y))[3] > 0 for y in range(77))]
     assert right and max(right) < 1440 - 2 * 19.2 + 2         # bleibt im Rand
     assert footer._fit(["27. August 2026", "Provinz Västra Götaland, Schweden"], 1.6 * 19.2, 1e9)[1].endswith("Schweden")
 

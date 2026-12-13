@@ -7,7 +7,7 @@ from __future__ import annotations
 from PIL import Image
 
 from ..sidebar import fonts
-from ..sidebar.paint import _tx, rect
+from ..sidebar.paint import _tx
 from ..sidebar.theme import THEMES
 
 FOOT_H_U = 4.0      # height in u (screen width / 100): the text just fits, with a little air
@@ -33,12 +33,12 @@ def _fit(parts: list[str], px: float, max_w: float):
     return head, tail, hw + tw
 
 
-def render_footer(w: int, h: int, u: float, style: str, left: list[str], right: list[str], top: bool = False) -> Image.Image:
-    """RGBA strip w x h. `left` / `right` are the parts of each side (first one bold, the rest dimmed)."""
+def render_footer(w: int, h: int, u: float, style: str, left: list[str], right: list[str]) -> Image.Image:
+    """Transparent RGBA strip w x h with just the text: the panel look comes from the surface below it, which
+    is the same for the info line, the free areas around the photo and the sidebar. `left` / `right` are the
+    parts of each side (first one bold, the rest dimmed)."""
     t = THEMES[style]
-    img = Image.new("RGBA", (w, h), t.panel)
-    if style == "glass" and t.edge:
-        rect(img, 0, h - 1 if top else 0, w, 1, t.edge)   # the edge line faces the photos
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     px, m, cy = TEXT_U * u, MARGIN_U * u, h / 2
     avail = w - 2 * m - 2 * u
     wl, wr = _fit(left, px, 1e9)[2], _fit(right, px, 1e9)[2]
