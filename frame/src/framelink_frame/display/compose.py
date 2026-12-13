@@ -214,10 +214,11 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     free = free_axes((gx, gy, gw, gh), pane_w, sh)
 
     glass = cal.style == "glass"
-    # Glass: one softened, saturated backdrop for the whole screen, so the free areas around the photo,
-    # the info line and the sidebar all show the photo's colours the same way
+    # Every free area (beside / above / below the photo) looks like the sidebar and the info line: glass shows one
+    # softened, saturated backdrop of the photo across the whole screen, dark and light the panel colour
     glass_full = glass_backdrop(background(photos, sw, sh, u), u) if glass else None
-    canvas = (glass_full.crop((0, 0, pane_w, sh)) if glass else background(photos, pane_w, sh, u)).convert("RGBA")
+    canvas = (glass_full.crop((0, 0, pane_w, sh)).convert("RGBA") if glass
+              else Image.new("RGBA", (pane_w, sh), THEMES[cal.style].panel))
 
     group = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
     for photo, r in zip(photos, rects):

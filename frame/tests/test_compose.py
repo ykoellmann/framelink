@@ -115,7 +115,7 @@ def test_info_line_is_one_panel_with_the_sidebar(photos, style, panel, fmt):
     cal = CalendarConfig(enabled=True, style=style, edge="hard")
     img = compose.compose_slot(photos[fmt], size, cal, [], TODAY, info=(["Sommer in Italien", "Lena"], ["14. Juli 2024", "Rom"]))
     assert img.getpixel((pane_w // 2, size[1] - 3)) == panel                  # Streifen in der Farbe der Leiste
-    assert img.getpixel((pane_w // 2, 5)) != panel                            # oben das Foto
+    assert img.getpixel((pane_w // 2 + 8, size[1] // 2)) != panel                 # in der Mitte das Foto
     assert img.getpixel((pane_w - 3, size[1] - 3)) == img.getpixel((pane_w + 3, size[1] - 3))   # keine Naht
     fh = compose.foot_height([compose._aspect(p) for p in photos[fmt]], pane_w, size[1], size[0] / 100)
     left = img.crop((0, size[1] - fh, pane_w // 2, size[1])).getcolors(10000)
@@ -147,7 +147,7 @@ def test_photo_is_centred_and_the_info_line_fills_its_band():
 def test_no_info_means_the_photos_use_the_full_height(photos):
     size = (640, 360)
     cal = CalendarConfig(enabled=True, style="dark", edge="hard")
-    img = compose.compose_slot(photos["16:9"], size, cal, [], TODAY)
+    img = compose.compose_slot(photos["4:3"], size, cal, [], TODAY)           # 4:3 füllt die Fläche über die ganze Höhe
     assert img.getpixel((200, size[1] - 3)) != (17, 19, 23)
 
 
@@ -193,10 +193,10 @@ def test_info_line_on_top_mirrors_the_bottom_layout(photos, style, panel, fmt):
     cal = CalendarConfig(enabled=True, style=style, edge="hard")
     img = compose.compose_slot(photos[fmt], size, cal, [], TODAY, info=(["A"], ["B"]), info_top=True)
     assert img.getpixel((pane_w // 2, 3)) == panel                              # Streifen oben
-    assert img.getpixel((pane_w // 2, size[1] - 5)) != panel                    # unten das Foto
+    assert img.getpixel((pane_w // 2 + 8, size[1] // 2)) != panel                   # in der Mitte das Foto
     assert img.getpixel((pane_w - 3, 3)) == img.getpixel((pane_w + 3, 3))       # keine Naht zur Leiste
     foot = compose.foot_height([compose._aspect(p) for p in photos[fmt]], pane_w, size[1], size[0] / 100)
-    assert img.getpixel((pane_w // 2, foot + 2)) != panel                       # direkt darunter beginnt das Foto
+    assert img.getpixel((pane_w // 2 + 8, foot + 2)) != panel                       # direkt darunter beginnt das Foto
 
 
 def test_photo_sits_in_the_middle_of_the_screen_with_an_info_line(photos):
@@ -207,3 +207,13 @@ def test_photo_sits_in_the_middle_of_the_screen_with_an_info_line(photos):
         col = [img.getpixel((400, y)) for y in range(size[1])]
         ys = [y for y, c in enumerate(col) if sum(abs(a - b) for a, b in zip(c, (60, 140, 200))) < 24]   # Farbe des Fotos (JPEG ungenau)
         assert abs(ys[0] - (size[1] - 1 - ys[-1])) <= 2                      # oben und unten gleich viel Rand
+
+
+@pytest.mark.parametrize("style,panel", [("dark", (17, 19, 23)), ("light", (246, 247, 249))])
+def test_free_areas_have_the_colour_of_the_panel(photos, style, panel):
+    size = (1280, 720)
+    cal = CalendarConfig(enabled=True, style=style, edge="hard")
+    img = compose.compose_slot(photos["portrait"], size, cal, [], TODAY, info=(["A"], ["B"]))
+    assert img.getpixel((20, 300)) == panel                     # links neben dem Hochformatfoto
+    assert img.getpixel((img.width * 3 // 4 - 20, 300)) == panel
+    assert img.getpixel((size[0] // 2 - 10, 300)) != panel      # das Foto selbst
