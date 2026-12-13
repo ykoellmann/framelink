@@ -165,3 +165,14 @@ def test_slot_info_follows_the_overlay_fields(monkeypatch):
     assert overlay.slot_info("zzz", {"g": photo}) == ([], [])
     cfg.overlay.enabled = False
     assert overlay.slot_info("g", {"g": photo}) is None
+
+
+def test_wide_photo_sits_flush_on_the_info_line():
+    rects = compose.plan_layout([16 / 9], 960, 600, bottom=True)
+    assert rects[0][1] + rects[0][3] == 600 and rects[0][1] > 0
+    assert compose.plan_layout([16 / 9], 960, 600)[0][1] == (600 - rects[0][3]) // 2
+
+
+def test_feather_mask_can_keep_the_bottom_edge_hard():
+    m = compose.feather_mask(300, 200, 0, 40, fade_bottom=False)
+    assert m.getpixel((150, 0)) < 15 and m.getpixel((150, 199)) == 255

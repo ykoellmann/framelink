@@ -35,7 +35,7 @@ _DIV = 8                    # blur resolution divisor
 # Geometry
 # ---------------------------------------------------------------------------
 
-def plan_layout(aspects: list[float], pane_w: int, pane_h: int) -> list[tuple[int, int, int, int]]:
+def plan_layout(aspects: list[float], pane_w: int, pane_h: int, bottom: bool = False) -> list[tuple[int, int, int, int]]:
     """
     Rectangles (x, y, w, h) in pane coordinates. All photos share one height; the group
     (two photos get a 1.2 % gap) is fitted into the pane without cropping and centred.
@@ -51,7 +51,7 @@ def plan_layout(aspects: list[float], pane_w: int, pane_h: int) -> list[tuple[in
     photos_w = gw - gap * (n - 1)
     widths = [round(photos_w * a / sum(aspects)) for a in aspects]
     widths[-1] = photos_w - sum(widths[:-1])        # absorb rounding in the last photo
-    x, y = (pane_w - gw) // 2, (pane_h - gh) // 2
+    x, y = (pane_w - gw) // 2, (pane_h - gh) if bottom else (pane_h - gh) // 2   # bottom: flush with the info line
     rects = []
     for w in widths:
         rects.append((x, y, w, gh))
@@ -90,11 +90,15 @@ def _ramp(n: int, r: int) -> bytes:
 
 
 @functools.lru_cache(maxsize=8)
-def feather_mask(w: int, h: int, rx: int, ry: int) -> Image.Image:
+def feather_mask(w: int, h: int, rx: int, ry: int, fade_bottom: bool = True) -> Image.Image:
     """L mask for a w x h photo group: 0 at the border, 255 inside, ramp widths rx / ry (0 = hard). Do not modify."""
     white = Image.new("L", (w, h), 255)
     mx = Image.frombytes("L", (w, 1), _ramp(w, rx)).resize((w, h), Image.NEAREST) if rx else white
-    my = Image.frombytes("L", (1, h), _ramp(h, ry)).resize((w, h), Image.NEAREST) if ry else white
+    ramp = bytearray(_ramp(h, ry)) if ry else bytearray()
+    if ry and not fade_bottom:
+        r = min(ry, h // 2)
+        ramp[h - r:] = b"\xff" * r
+    my = Image.frombytes("L", (1, h), bytes(ramp)).resize((w, h), Image.NEAREST) if ry else white
     return ImageChops.multiply(mx, my)
 
 
@@ -195,7 +199,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     aspects = [_aspect(p) for p in paths]
     foot_h = foot_height(aspects, pane_w, sh, u) if info is not None else 0
     area_h = sh - foot_h                                  # photos live above the info line
-    rects = plan_layout(aspects, pane_w, area_h)
+    rects = plan_layout(aspects, pane_w, area_h, bottom=info is not None)
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
         for p, r in zip(paths, rects)
@@ -216,7 +220,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     if cal.edge == "mirror" and any(free):
         canvas.alpha_composite(mirror_layer(group, (gx, gy), (pane_w, area_h), free, u, fe))
     if fe and any(free):
-        mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0)
+        mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0, fade_bottom=info is None)
         group.putalpha(ImageChops.multiply(group.getchannel("A"), mask))
     canvas.alpha_composite(group, (gx, gy))
 
