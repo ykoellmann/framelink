@@ -39,3 +39,12 @@ def test_every_settings_page_exists_and_is_linked(tmp_path, monkeypatch):
     assert links <= pages and {"remote", "settings"} <= pages
     assert {p for p in pages if p.startswith("settings/")} == links
     assert set(re.findall(r'^\s+"(settings[^"]*)":\s+\(\)', html, re.M)) == pages - {"remote"}
+
+
+def test_every_page_title_has_an_english_translation():
+    import json, re
+    from framelink_frame.webui import main as webui
+    html = (webui.Path(webui.__file__).parent / "templates" / "index.html").read_text(encoding="utf-8")
+    en = json.loads(re.search(r"const EN = (\{.*?\n\});", html, re.S).group(1))
+    titles = re.findall(r'data-title="([^"]+)"', html) + re.findall(r'class="menu-title">([^<]+)<', html)
+    assert titles and [t for t in titles if t not in en] == []

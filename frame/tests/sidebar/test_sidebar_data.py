@@ -33,7 +33,7 @@ def test_holiday_flag_and_school_holiday_tint():
 def test_lanes_and_rotating_colours_like_the_mockup():
     spans = {s.title: s for s in data().spans}
     got = [(spans[t].lane, spans[t].color) for t in
-           ("Lena im Urlaub", "Papa auf Dienstreise", "Skiurlaub Ute", "Besuch Tante Rita", "Zeltlager Tim", "Kur Opa")]
+           ("Anna im Urlaub", "Papa auf Dienstreise", "Skiurlaub Eva", "Besuch Tante Rosa", "Zeltlager Ben", "Kur Opa")]
     assert got == [(0, "r1"), (1, "r2"), (0, "r3"), (1, "r4"), (2, "r1"), (3, "r2")]
     assert spans["Herbstferien"].color == "fer" and spans["Herbstferien"].kind == "f"
 
@@ -48,8 +48,8 @@ def test_lanes_in_window_counts_densest_overlap():
 def test_pill_only_in_week_where_entry_begins_or_first_block():
     d = data(21)
     assert [s.title for s in d.pills_in(NOV(16))] == ["Herbstferien"]
-    assert [s.title for s in d.pills_in(NOV(23))] == ["Lena im Urlaub", "Papa auf Dienstreise"]
-    assert d.pills_in(NOV(30)) and [s.title for s in d.pills_in(NOV(30))] == ["Skiurlaub Ute"]
+    assert [s.title for s in d.pills_in(NOV(23))] == ["Anna im Urlaub", "Papa auf Dienstreise"]
+    assert d.pills_in(NOV(30)) and [s.title for s in d.pills_in(NOV(30))] == ["Skiurlaub Eva"]
     # Eintrag, der vor dem Fenster begann: Pill im ersten sichtbaren Block, nicht im zweiten
     d2 = build_data([entry("vacation", "Lang", "2026-11-10", "2026-11-25")], date(2026, 11, 21))
     assert [s.title for s in d2.pills_in(date(2026, 11, 16))] == ["Lang"]

@@ -129,7 +129,7 @@ h2{font:600 1.2rem/1.2 var(--f-disp);margin:0 0 .6rem}
   <h2>Noch offen</h2>
   <ul class="dec">
     <li><b>Mehrere Termine an einem Tag</b>Ein Tag bekommt bis zu zwei Zeilen, Feiertag vor Geburtstag vor Termin. Gibt es mehr, steht "+n" hinter der zweiten. Der 29. (zwei Einträge) und der 6. Dezember (drei Einträge) zeigen das. Werden dadurch zu viele Zeilen, zeigt der Zeitstrahl automatisch weniger Wochen.</li>
-    <li><b>Mehrtägige Einträge</b>Urlaub und Reisen sind ein farbiger Streifen links neben den Tagen, mit dem Namen als Pill in der Wochenzeile, dort wo sonst das Datum steht ("Lena im Urlaub"). Jeder Eintrag hat eine eigene Farbe, überlappende bekommen nebeneinander eigene Spuren, bis zu vier (Dezember, 7. bis 11.). Ferien sind nur eine leichte Tönung der Tage. Probier "Mi 25. (Urlaub)" bei Heute ist.</li>
+    <li><b>Mehrtägige Einträge</b>Urlaub und Reisen sind ein farbiger Streifen links neben den Tagen, mit dem Namen als Pill in der Wochenzeile, dort wo sonst das Datum steht ("Anna im Urlaub"). Jeder Eintrag hat eine eigene Farbe, überlappende bekommen nebeneinander eigene Spuren, bis zu vier (Dezember, 7. bis 11.). Ferien sind nur eine leichte Tönung der Tage. Probier "Mi 25. (Urlaub)" bei Heute ist.</li>
     <li><b>Horizont</b>Der Schalter nennt die höchste Wochenzahl. Mit 3 Wochen sind es rund 24 px Schrift, mit 4 nur etwa 19 px, mit 2 etwa 31 px.</li>
     <li><b>Fotorand</b>Hart ist der Stand heute. Weich und Sehr weich lassen das Foto über 6 oder 10 % der Breite in den Hintergrund auslaufen. Das kostet Bildkante, je weicher, desto mehr. Gespiegelt setzt das Foto als unscharfe Spiegelung fort und verliert fast nichts. Der Hintergrund ist jetzt außerdem heller und weicher gezeichnet. Den Unterschied siehst du bei 16:9, 3:2 und Hochformat.</li>
     <li><b>Hochformat-Paar</b>Der Normalfall für Hochformat. Es füllt die Fläche fast komplett, nur ein schmaler Streifen bleibt oben und unten.</li>
@@ -145,13 +145,13 @@ const DOWL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Sam
 const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 const MONL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 // h Feiertag, b Geburtstag, e Termin, o Gedenktag. Tage > 30 laufen in den Dezember.
-const EV={1:[['h','Allerheiligen']],3:[['b','Tim']],9:[['b','Lena']],11:[['o','St. Martin']],12:[['e','Zahnarzt 14:00']],
+const EV={1:[['h','Allerheiligen']],3:[['b','Ben']],9:[['b','Anna']],11:[['o','St. Martin']],12:[['e','Zahnarzt 14:00']],
   14:[['b','Mama']],15:[['o','Volkstrauertag']],18:[['h','Buß- und Bettag']],20:[['e','Kino 20:00']],22:[['o','Totensonntag']],
-  24:[['e','Kaffee mit Ute']],27:[['b','Oma'],['e','Abendessen 18:30']],28:[['e','Adventskranz']],29:[['o','1. Advent'],['e','Plätzchen backen']],
-  33:[['e','Zahnarzt 9:30']],36:[['o','2. Advent'],['o','Nikolaus'],['e','Adventsbrunch']],40:[['b','Ute']],43:[['b','Papa']],54:[['o','Heiligabend']],55:[['h','1. Weihnachtstag']],56:[['h','2. Weihnachtstag']]};
+  24:[['e','Kaffee mit Eva']],27:[['b','Oma'],['e','Abendessen 18:30']],28:[['e','Adventskranz']],29:[['o','1. Advent'],['e','Plätzchen backen']],
+  33:[['e','Zahnarzt 9:30']],36:[['o','2. Advent'],['o','Nikolaus'],['e','Adventsbrunch']],40:[['b','Eva']],43:[['b','Papa']],54:[['o','Heiligabend']],55:[['h','1. Weihnachtstag']],56:[['h','2. Weihnachtstag']]};
 // mehrtägige Einträge (ganztägig mit Start und Ende): v = Urlaub, Reise (Streifen), f = Ferien (Tönung)
-const RG=[{a:16,b:20,t:'f',x:'Herbstferien'},{a:23,b:29,t:'v',x:'Lena im Urlaub'},{a:25,b:27,t:'v',x:'Papa auf Dienstreise'},
-  {a:35,b:42,t:'v',x:'Skiurlaub Ute'},{a:38,b:40,t:'v',x:'Besuch Tante Rita'},{a:39,b:41,t:'v',x:'Zeltlager Tim'},{a:40,b:42,t:'v',x:'Kur Opa'},{a:52,b:68,t:'f',x:'Weihnachtsferien'}];
+const RG=[{a:16,b:20,t:'f',x:'Herbstferien'},{a:23,b:29,t:'v',x:'Anna im Urlaub'},{a:25,b:27,t:'v',x:'Papa auf Dienstreise'},
+  {a:35,b:42,t:'v',x:'Skiurlaub Eva'},{a:38,b:40,t:'v',x:'Besuch Tante Rosa'},{a:39,b:41,t:'v',x:'Zeltlager Ben'},{a:40,b:42,t:'v',x:'Kur Opa'},{a:52,b:68,t:'f',x:'Weihnachtsferien'}];
 let T=21;
 const D=d=>new Date(Y,M,d), dn=d=>D(d).getDate(), wd=d=>DOW[D(d).getDay()];
 const S0=()=>T-((D(T).getDay()+6)%7);                       // Montag der aktuellen Woche
@@ -220,7 +220,7 @@ const edgeX=(dir,w)=>'linear-gradient('+dir+','+ts.map(t=>stop(sm(t),(t*w).toFix
 const fadeOut=dir=>'linear-gradient('+dir+','+ts.map(t=>stop(1-sm(t),(t*100).toFixed(1)+'%')).join(',')+')';
 const maskCss=g=>'-webkit-mask-image:'+g+';mask-image:'+g+';-webkit-mask-composite:source-in;mask-composite:intersect;';
 const fit=(r,pr)=>r>=pr?{w:100,h:100*pr/r}:{w:100*r/pr,h:100};
-const PILL='<div class="pill">Sommer 2025  ·  Lena  ·  Lissabon</div>';
+const PILL='<div class="pill">Sommer 2025  ·  Anna  ·  Lissabon</div>';
 
 function paint(tv,k){
   const f=FM[k], side=sideOf(f.r), pr=(100-side)/56.25, s=fit(f.r,pr), two=k==='pair';

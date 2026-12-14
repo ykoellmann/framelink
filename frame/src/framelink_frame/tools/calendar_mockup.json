@@ -22,7 +22,7 @@
   },
   {
    "kind": "birthday",
-   "title": "Tim",
+   "title": "Ben",
    "start": "2026-11-03",
    "end": "2026-11-03",
    "id": "mock-001",
@@ -34,7 +34,7 @@
   },
   {
    "kind": "birthday",
-   "title": "Lena",
+   "title": "Anna",
    "start": "2026-11-09",
    "end": "2026-11-09",
    "id": "mock-002",
@@ -142,7 +142,7 @@
   },
   {
    "kind": "vacation",
-   "title": "Lena im Urlaub",
+   "title": "Anna im Urlaub",
    "start": "2026-11-23",
    "end": "2026-11-29",
    "id": "mock-011",
@@ -154,7 +154,7 @@
   },
   {
    "kind": "appointment",
-   "title": "Kaffee mit Ute",
+   "title": "Kaffee mit Eva",
    "start": "2026-11-24",
    "end": "2026-11-24",
    "id": "mock-012",
@@ -250,7 +250,7 @@
   },
   {
    "kind": "vacation",
-   "title": "Skiurlaub Ute",
+   "title": "Skiurlaub Eva",
    "start": "2026-12-05",
    "end": "2026-12-12",
    "id": "mock-020",
@@ -298,7 +298,7 @@
   },
   {
    "kind": "vacation",
-   "title": "Besuch Tante Rita",
+   "title": "Besuch Tante Rosa",
    "start": "2026-12-08",
    "end": "2026-12-10",
    "id": "mock-024",
@@ -310,7 +310,7 @@
   },
   {
    "kind": "vacation",
-   "title": "Zeltlager Tim",
+   "title": "Zeltlager Ben",
    "start": "2026-12-09",
    "end": "2026-12-11",
    "id": "mock-025",
@@ -322,7 +322,7 @@
   },
   {
    "kind": "birthday",
-   "title": "Ute",
+   "title": "Eva",
    "start": "2026-12-10",
    "end": "2026-12-10",
    "id": "mock-026",

@@ -44,7 +44,7 @@ A self-hosted photo frame for a Raspberry Pi: your family's iCloud Shared Albums
 </table>
 
 **Running it**
-- A web UI for your phone (installable as an app): next photo, pause, hide a photo, albums, schedule, calendars, weather, style and language
+- A web UI for your phone (installable as an app, German or English): next photo, pause, hide a photo, albums, schedule, calendars, weather, style and language
 - Turns the TV off outside the hours you set (HDMI-CEC)
 - One command to install on the Pi, `framelink-update` to update, the registry as a Docker image
 - The demo calendars and photos in these screenshots are made up; the photos are public domain, see [docs/screenshots](docs/screenshots/README.md)
@@ -274,7 +274,7 @@ LAN access: `http://frame.local:5000`
 
 Install as an app on iPhone/Android: browser → Share → "Add to Home Screen".
 
-Two tabs at the bottom. The web UI itself is in German.
+Two tabs at the bottom. The web UI speaks German and English: it follows the browser language, or choose under Settings → System and sync → Interface.
 
 | Tab | Function |
 |---|---|
@@ -363,7 +363,7 @@ FRAMELINK_CONFIG=config.yaml.example python -m framelink_frame.webui.main
 
 ## Known limitations
 
-- The web UI is German only. The display (calendar, weather, dates) speaks six languages, see `calendar.language`.
+- The web UI is available in German and English. The display (calendar, weather, dates) speaks six languages, see `calendar.language`.
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0, free for non-commercial use.
 - The iCloud Shared Album API is not officially documented and may change without notice.
 - pygame on KMS/DRM (without X11) needs validation on Pi Zero 2W — fallback: `fbi` with pre-rendered images.

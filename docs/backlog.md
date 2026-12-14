@@ -6,8 +6,8 @@ Ideen und Entscheidungen, die noch nicht gebaut sind. Stand: 2026-12-12.
 
 | Idee | Stand | Notiz |
 |---|---|---|
-| **Schreibgeschütztes System** (Weg A) | gemerkt | Das Hauptsystem wird nur gelesen, geschrieben wird nur auf eine eigene kleine Datenpartition (`/var/lib/framelink`, `/etc/framelink`, WLAN-Profile, Tailscale-Zustand). `/tmp` und `/var/log` im Arbeitsspeicher. `framelink-update` schaltet das System kurz auf schreibbar. Die Karte ist komplett vom System belegt, die Partition entsteht nur durch einmaliges Neubespielen und Verkleinern des Systems auf einem Linux-Rechner (zum Beispiel centre mit Kartenleser). |
-| Wenig schreiben, Abrufe und Updates nachts | offen | Der kleine Weg (B). Dazu eine Sicherung der Config auf centre, damit ein Kartenwechsel in Minuten erledigt ist. |
+| **Schreibgeschütztes System** (Weg A) | gemerkt | Das Hauptsystem wird nur gelesen, geschrieben wird nur auf eine eigene kleine Datenpartition (`/var/lib/framelink`, `/etc/framelink`, WLAN-Profile, Tailscale-Zustand). `/tmp` und `/var/log` im Arbeitsspeicher. `framelink-update` schaltet das System kurz auf schreibbar. Die Karte ist komplett vom System belegt, die Partition entsteht nur durch einmaliges Neubespielen und Verkleinern des Systems auf einem Linux-Rechner (zum Beispiel ein Linux-Rechner mit Kartenleser). |
+| Wenig schreiben, Abrufe und Updates nachts | offen | Der kleine Weg (B). Dazu eine Sicherung der Config auf dem Registry-Server, damit ein Kartenwechsel in Minuten erledigt ist. |
 | Setup-WLAN, wenn kein bekanntes WLAN da ist | offen | Sonst kommt man beim Umzug zu den Eltern nicht mehr an den Rahmen. Bis dahin: das WLAN der Eltern vorher auf dem Pi eintragen. |
 | Automatisches Update, nur Framelink-Software | offen | Nachts, nur freigegebene Versionen, bei einem Fehler zurück auf die alte Version. Betriebssystem-Updates bewusst nicht. |
 | PIN für die Weboberfläche | offen | Sie ist im ganzen WLAN ohne Anmeldung erreichbar. |
@@ -26,14 +26,14 @@ Ideen und Entscheidungen, die noch nicht gebaut sind. Stand: 2026-12-12.
 
 | Idee | Stand | Notiz |
 |---|---|---|
-| **Bestimmte Personen erkennen** | gemerkt | Phase 3 in `plan-people-share.md`. Biometrische Daten der Familie: nur auf centre, mit Einverständnis, löschbar. |
+| **Bestimmte Personen erkennen** | gemerkt | Phase 3 in `plan-people-share.md`. Biometrische Daten der Familie: nur auf dem Registry-Server, mit Einverständnis, löschbar. |
 
 ## Überwachung (zurückgestellt, später)
 
 | Idee | Stand | Notiz |
 |---|---|---|
-| **TODO: Tailscale auf dem Pi** | später | Installiert (1.106.5, der Dienst belegt etwa 27 MB), aber **nicht angemeldet**. Anmelden mit `sudo tailscale up --ssh --hostname=frame --accept-dns=false`, den Link im Browser freigeben, danach in der Tailscale-Verwaltung das Ablaufen des Schlüssels für „frame“ ausschalten. Danach Speicher nachmessen. Bis dahin kann der Dienst mit `sudo systemctl disable --now tailscaled` ruhen. |
-| **TODO: Uptime Kuma** | später | Die Abfrage `GET /api/frames/health?max_age_minutes=180` ist in Registry v0.5.1 (Tests grün, Image gebaut). Auf centre läuft noch 0.5.0: im Homelab-Repo `framelink/docker-compose.yml` den Tag auf `0.5.1` setzen. Monitor in Kuma: HTTP(s), URL `https://registry.example.com/api/frames/health?max_age_minutes=180`, Header `X-API-Key`, Intervall 5 Minuten, gültig ist Status 200. |
+| **Tailscale auf dem Pi** | später | Der Installer richtet es mit `TS_AUTHKEY` ein (siehe README). Danach Speicher nachmessen und in der Tailscale-Verwaltung das Ablaufen des Schlüssels für das Gerät ausschalten. |
+| **Uptime-Monitor** | später | `GET /api/frames/health?max_age_minutes=180` (Registry ab 0.5.1) liefert 200, wenn sich der Rahmen gemeldet hat. Monitor (zum Beispiel Uptime Kuma): HTTP(s), Header `X-API-Key`, Intervall 5 Minuten, gültig ist Status 200. |
 
 ## Bewusst weggelassen
 

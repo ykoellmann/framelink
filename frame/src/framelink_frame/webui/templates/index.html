@@ -658,6 +658,18 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
         </button>
       </div>
     </div>
+    <div class="section-label">Oberfläche</div>
+    <div class="card">
+      <div class="card-body">
+        <div class="field">
+          <label>Sprache der Oberfläche</label>
+          <select id="uiLang" data-seg>
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -695,6 +707,191 @@ function toast(msg, dur = 2200) {
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => el.classList.remove("show"), dur);
 }
+
+// ── Language of this page: German or English (browser language, or the choice under System) ──
+const EN = {
+ "Einstellungen": "Settings",
+ "Verbinden…": "Connecting…",
+ "Steuerung": "Controls",
+ "Gerade angezeigt": "Now showing",
+ "Aktuell": "Current",
+ "Wird geladen…": "Loading…",
+ "Fernbedienung": "Remote",
+ "Nächstes": "Next",
+ "Pause": "Pause",
+ "Dieses Foto nicht mehr zeigen": "Stop showing this photo",
+ "Fotos": "Photos",
+ "Alben": "Albums",
+ "Bildwechsel": "Rotation",
+ "Anzeige": "Display",
+ "Bildinfo und Uhr": "Info line and clock",
+ "Zeitplan": "Schedule",
+ "Kalender": "Calendar",
+ "Kalenderleiste": "Calendar sidebar",
+ "Wetter": "Weather",
+ "Gerät": "Device",
+ "System und Sync": "System and sync",
+ "Intervall in Minuten": "Interval in minutes",
+ "Reihenfolge": "Order",
+ "Zufällig": "Random",
+ "Nach Datum": "By date",
+ "Nach Album": "By album",
+ "Übergang": "Transition",
+ "Überblenden": "Crossfade",
+ "Schnitt": "Cut",
+ "Bildinfo anzeigen": "Show info line",
+ "Zeile mit Angaben zum Foto": "A line with details about the photo",
+ "Albumname": "Album name",
+ "Person": "Person",
+ "Datum": "Date",
+ "Ort": "Place",
+ "Position der Bildinfo": "Info line position",
+ "Unten": "Bottom",
+ "Oben": "Top",
+ "Uhr": "Clock",
+ "Mit Wetter in der Kalenderleiste, sonst oben rechts im Foto": "In the calendar sidebar with the weather, otherwise top right on the photo",
+ "Der Rahmen zeigt nur in diesen Zeiten etwas an. Ohne Zeitraum bleibt der Rahmen immer aus. Änderungen werden sofort gespeichert. Ein Zeitraum über Mitternacht zählt zu dem Tag, an dem er beginnt.": "The frame only shows something during these times. With no period the frame stays off. Changes are saved at once. A period past midnight belongs to the day it starts on.",
+ "Zeitraum hinzufügen": "Add period",
+ "Leiste anzeigen": "Show sidebar",
+ "Ein Viertel des Bildschirms neben dem Foto": "A quarter of the screen next to the photo",
+ "Aussehen": "Look",
+ "Stil": "Style",
+ "Dunkel": "Dark",
+ "Glas": "Glass",
+ "Hell": "Light",
+ "Wochen": "Weeks",
+ "Fotorand": "Photo edge",
+ "Hart": "Hard",
+ "Weich": "Soft",
+ "Weicher": "Softer",
+ "Spiegel": "Mirror",
+ "Karte": "Card",
+ "Sprache": "Language",
+ "Termine": "Appointments",
+ "Mehrzeilig": "Multi-line",
+ "Bis zu zwei Einträge pro Tag": "Up to two entries per day",
+ "„in N T.“": "“in N d”",
+ "Tage bis zum Termin, wenn es kein Wetter mehr gibt": "Days until the appointment once there is no more weather",
+ "Kalender hinzufügen": "Add calendar",
+ "Name": "Name",
+ "Adresse (webcal:// oder https://)": "Address (webcal:// or https://)",
+ "Typ": "Type",
+ "Automatisch": "Automatic",
+ "Geburtstage": "Birthdays",
+ "Feiertage": "Holidays",
+ "Gedenktage": "Observances",
+ "Urlaub": "Vacation",
+ "Schulferien": "School holidays",
+ "Eigene Farbe": "Custom colour",
+ "Hinzufügen": "Add",
+ "Wetter in der Kalenderleiste": "Weather in the sidebar",
+ "Vorhersage von Open-Meteo.com": "Forecast from Open-Meteo.com",
+ "Ort suchen": "Find place",
+ "Jetzt synchronisieren": "Sync now",
+ "Stadt eingeben, z. B. Hamburg": "Enter a city, e.g. Hamburg",
+ "Mo": "Mo",
+ "Di": "Tu",
+ "Mi": "We",
+ "Do": "Th",
+ "Fr": "Fr",
+ "Sa": "Sa",
+ "So": "Su",
+ "Oberfläche": "Interface",
+ "Sprache der Oberfläche": "Interface language",
+ "zufällig": "random",
+ "chronologisch": "chronological",
+ "nach Album": "by album",
+ "{a} von {b} aktiv": "{a} of {b} active",
+ "Alle {n} Min. · {o}": "Every {n} min · {o}",
+ "Bildinfo an": "Info line on",
+ "Bildinfo aus": "Info line off",
+ "Uhr an": "Clock on",
+ "Uhr aus": "Clock off",
+ "Immer aus": "Always off",
+ "Aus": "Off",
+ "{n} Fotos · {mb} MB": "{n} photos · {mb} MB",
+ "An · {s} · {n} Wochen": "On · {s} · {n} weeks",
+ "{n} gewählt": "{n} selected",
+ "Keiner gewählt": "None selected",
+ "Nächstes Foto": "Next photo",
+ "Fortsetzen": "Resume",
+ "Pausiert": "Paused",
+ "Läuft": "Playing",
+ "Kein Foto aktiv": "No photo active",
+ "Foto wird nicht mehr angezeigt": "Photo will no longer be shown",
+ "Unbekanntes Album": "Unknown album",
+ "Verbunden": "Connected",
+ "Offline": "Offline",
+ "Sync gestartet": "Sync started",
+ "Fehler: {e}": "Error: {e}",
+ "Keine Alben registriert": "No albums registered",
+ "{o} · {n} Fotos": "{o} · {n} photos",
+ "Anteil": "Share",
+ "automatisch": "automatic",
+ "Bilder mit Menschen": "Photos with people",
+ "Anteil innerhalb jedes Albums, in dem Menschen vorkommen. Alben ohne Menschen (z. B. Katzen) bleiben, wie sie sind. Die Erkennung läuft auf dem Registry-Server und braucht nach dem Hinzufügen eines Albums einen Moment.": "Share within each album of photos that show people. Albums without people (e.g. cats) stay as they are. The detection runs on the registry server and takes a moment after you add an album.",
+ "aus": "off",
+ "Speichern fehlgeschlagen": "Saving failed",
+ "Gespeichert, wird angewendet …": "Saved, applying …",
+ "Zusammen {sum} %: wird anteilig auf 100 % verteilt.": "Together {sum} %: scaled down proportionally to 100 %.",
+ "Alben auf „automatisch“ teilen sich den Rest nach ihrer Foto-Anzahl.": "Albums set to “automatic” share the rest according to their photo count.",
+ "Gespeichert": "Saved",
+ "Entfernen": "Remove",
+ "Bitte Start und Ende ausfüllen": "Please fill in start and end",
+ "Zeitplan gespeichert": "Schedule saved",
+ "nie": "never",
+ "gerade eben": "just now",
+ "vor {m} Min.": "{m} min ago",
+ "vor {m} Std.": "{m} h ago",
+ "vor {m} Tagen": "{m} days ago",
+ "Kalender nicht ladbar": "Could not load calendars",
+ "{n} Kalender gewählt": "{n} calendars selected",
+ "Kein Kalender gewählt": "No calendar selected",
+ " · Stand {x}": " · as of {x}",
+ " · Registry nicht erreichbar": " · registry unreachable",
+ "Die Registry ist nicht erreichbar. Die gespeicherte Auswahl bleibt erhalten.": "The registry is unreachable. Your saved selection is kept.",
+ "Noch keine Kalender. Füge unten einen hinzu.": "No calendars yet. Add one below.",
+ "aktualisiert {x}": "updated {x}",
+ "Löschen": "Delete",
+ "Kalender löschen": "Delete calendar",
+ "Noch kein Ort gewählt": "No place chosen yet",
+ "Aktueller Ort: {p}": "Current place: {p}",
+ "Nichts gefunden": "Nothing found",
+ "Name und Adresse eingeben": "Enter a name and an address",
+ "Kalender hinzugefügt": "Calendar added",
+ "„{n}“ für alle Rahmen entfernen?": "Remove “{n}” from all frames?",
+ "Kalender entfernt": "Calendar removed",
+ "Ungültige Uhrzeit oder Wochentag": "Invalid time or weekday",
+ "Ungültige Einstellung": "Invalid setting",
+ "JSON-Objekt erwartet": "JSON object expected",
+ "Ortssuche nicht erreichbar": "Place search unreachable",
+ "Bitte zuerst einen Ort eingeben": "Please enter a place first"
+};
+const LANG = localStorage.getItem("lang") || ((navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en");
+document.documentElement.lang = LANG;
+// Texts are written in German; for English they are looked up here. {name} marks a value.
+function t(s, v = {}) {
+  let r = LANG === "en" ? (EN[s] ?? s) : s;
+  for (const k in v) r = r.replaceAll("{" + k + "}", v[k]);
+  return r;
+}
+// Messages from the server (German): translate the ones we know
+const te = m => LANG === "en" ? (EN[m] ?? String(m).replace(/^Ort „(.*)“ nicht gefunden$/, "Place “$1” not found")) : m;
+function translateDom(root) {
+  if (LANG !== "en") return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const k = n.nodeValue.trim();
+    if (EN[k]) n.nodeValue = n.nodeValue.replace(k, EN[k]);
+  }
+  root.querySelectorAll("[placeholder],[title],[aria-label],[data-title]").forEach(el => {
+    for (const a of ["placeholder", "title", "aria-label", "data-title"]) {
+      const v = el.getAttribute(a);
+      if (v && EN[v]) el.setAttribute(a, EN[v]);
+    }
+  });
+}
+translateDom(document.body);
 
 // ── Segmente: kleine Auswahllisten als Schalterleiste ────────────────
 function syncSegs() {
@@ -763,24 +960,24 @@ document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { location
 window.addEventListener("scroll", () => document.getElementById("appHeader").classList.toggle("scrolled", scrollY > 4), { passive: true });
 
 // Zusammenfassungen der Übersicht: jede Zeile füllt sich, sobald ihre Antwort da ist
-const ORDERS = { random: "zufällig", chronological: "chronologisch", album_grouped: "nach Album" };
-const STYLES = { dark: "Dunkel", glass: "Glas", light: "Hell" };
+const ORDERS = { random: t("zufällig"), chronological: t("chronologisch"), album_grouped: t("nach Album") };
+const STYLES = { dark: t("Dunkel"), glass: t("Glas"), light: t("Hell") };
 function setSum(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
 function loadSummaries() {
   const safe = (p, f) => p.then(f).catch(() => {});
-  safe(api("/api/albums"), a => setSum("sumAlbums", `${a.filter(x => x.enabled).length} von ${a.length} aktiv`));
-  safe(api("/api/config/display"), d => setSum("sumRotation", `Alle ${d.rotation.interval_minutes} Min. · ${ORDERS[d.rotation.order] || d.rotation.order}`));
-  safe(api("/api/config/overlay"), o => setSum("sumOverlay", `${o.enabled ? "Bildinfo an" : "Bildinfo aus"} · Uhr ${o.clock ? "an" : "aus"}`));
+  safe(api("/api/albums"), a => setSum("sumAlbums", t("{a} von {b} aktiv", { a: a.filter(x => x.enabled).length, b: a.length })));
+  safe(api("/api/config/display"), d => setSum("sumRotation", t("Alle {n} Min. · {o}", { n: d.rotation.interval_minutes, o: ORDERS[d.rotation.order] || d.rotation.order })));
+  safe(api("/api/config/overlay"), o => setSum("sumOverlay", `${o.enabled ? t("Bildinfo an") : t("Bildinfo aus")} · ${o.clock ? t("Uhr an") : t("Uhr aus")}`));
   safe(api("/api/config/schedule"), s => {
     const p = s.active_periods;
-    setSum("sumSchedule", !p.length ? "Immer aus" : p[0].start + "–" + p[0].end + (p.length > 1 ? ` +${p.length - 1}` : ""));
+    setSum("sumSchedule", !p.length ? t("Immer aus") : p[0].start + "–" + p[0].end + (p.length > 1 ? ` +${p.length - 1}` : ""));
   });
-  safe(api("/api/weather"), w => setSum("sumWeather", w.enabled && w.place ? w.place : "Aus"));
-  safe(api("/api/status"), s => setSum("sumSystem", `${s.cached_photos} Fotos · ${s.cache_size_mb} MB`));
+  safe(api("/api/weather"), w => setSum("sumWeather", w.enabled && w.place ? w.place : t("Aus")));
+  safe(api("/api/status"), s => setSum("sumSystem", t("{n} Fotos · {mb} MB", { n: s.cached_photos, mb: s.cache_size_mb })));
   safe(api("/api/calendar"), d => {
     const c = d.config;
-    setSum("sumSidebar", c.enabled ? `An · ${STYLES[c.style] || c.style} · ${c.horizon_weeks} Wochen` : "Aus");
-    setSum("sumCalendars", c.ids.length ? `${c.ids.length} gewählt` : "Keiner gewählt");
+    setSum("sumSidebar", c.enabled ? t("An · {s} · {n} Wochen", { s: STYLES[c.style] || c.style, n: c.horizon_weeks }) : t("Aus"));
+    setSum("sumCalendars", c.ids.length ? t("{n} gewählt", { n: c.ids.length }) : t("Keiner gewählt"));
   });
 }
 
@@ -790,7 +987,7 @@ let _currentGuid = null;
 
 async function sendCmd(cmd) {
   await api("/api/remote/" + cmd, { method: "POST" });
-  toast(cmd === "next" ? "Nächstes Foto" : "OK");
+  toast(cmd === "next" ? t("Nächstes Foto") : "OK");
   setTimeout(loadCurrent, 800);
 }
 
@@ -799,18 +996,18 @@ async function togglePause() {
   await api("/api/remote/pause", { method: "POST" });
   const btn = document.getElementById("pauseBtn");
   const icon = document.getElementById("pauseIcon");
-  document.getElementById("pauseLabel").textContent = _paused ? "Fortsetzen" : "Pause";
+  document.getElementById("pauseLabel").textContent = _paused ? t("Fortsetzen") : t("Pause");
   icon.innerHTML = _paused
     ? '<polygon points="5 3 19 12 5 21 5 3"/>'
     : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
   btn.classList.toggle("active-state", _paused);
-  toast(_paused ? "Pausiert" : "Läuft");
+  toast(_paused ? t("Pausiert") : t("Läuft"));
 }
 
 async function excludeCurrent() {
-  if (!_currentGuid) { toast("Kein Foto aktiv"); return; }
+  if (!_currentGuid) { toast(t("Kein Foto aktiv")); return; }
   await api("/api/remote/exclude", { method: "POST", body: JSON.stringify({ guid: _currentGuid }) });
-  toast("Foto wird nicht mehr angezeigt");
+  toast(t("Foto wird nicht mehr angezeigt"));
   setTimeout(loadCurrent, 1000);
 }
 
@@ -820,16 +1017,16 @@ async function loadCurrent() {
     const titleEl = document.getElementById("npTitle");
     const metaEl  = document.getElementById("npMeta");
     if (!data || !data.photos?.length) {
-      titleEl.textContent = "Kein Foto aktiv";
+      titleEl.textContent = t("Kein Foto aktiv");
       metaEl.innerHTML = "";
       return;
     }
     const p = data.photos[0];
     _currentGuid = p.guid;
-    titleEl.textContent = p.album_name || "Unbekanntes Album";
+    titleEl.textContent = p.album_name || t("Unbekanntes Album");
     const parts = [];
     if (p.owner_first) parts.push(p.owner_first + (p.owner_last ? " " + p.owner_last : ""));
-    if (p.captured_at) parts.push(new Date(p.captured_at).toLocaleDateString("de-DE", { day:"numeric", month:"long", year:"numeric" }));
+    if (p.captured_at) parts.push(new Date(p.captured_at).toLocaleDateString(LANG === "de" ? "de-DE" : "en-GB", { day:"numeric", month:"long", year:"numeric" }));
     metaEl.innerHTML = parts.map(t => `<span>${esc(t)}</span>`).join("");
   } catch { /* offline */ }
 }
@@ -844,15 +1041,15 @@ async function loadStatus() {
     const dot = document.getElementById("statusDot");
     const txt = document.getElementById("statusText");
     dot.classList.add("online");
-    txt.textContent = "Verbunden";
+    txt.textContent = t("Verbunden");
   } catch {
-    document.getElementById("statusText").textContent = "Offline";
+    document.getElementById("statusText").textContent = t("Offline");
   }
 }
 
 async function triggerSync() {
   const r = await api("/api/sync", { method: "POST" });
-  toast(r.ok ? "Sync gestartet" : "Fehler: " + r.error, 3000);
+  toast(r.ok ? t("Sync gestartet") : t("Fehler: {e}", { e: te(r.error) }), 3000);
 }
 
 // ── Albums ───────────────────────────────────────────────────────────
@@ -862,7 +1059,7 @@ async function loadAlbums() {
   _albumData = await api("/api/albums") || [];
   const el = document.getElementById("albumList");
   if (!_albumData.length) {
-    el.innerHTML = '<div style="color:var(--text-3);padding:12px 0">Keine Alben registriert</div>';
+    el.innerHTML = `<div style="color:var(--text-3);padding:12px 0">${t("Keine Alben registriert")}</div>`;
     return;
   }
   _peopleShare = (await api("/api/config/filters")).people_share;
@@ -872,11 +1069,11 @@ async function loadAlbums() {
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
       </div>
       <div style="flex:1;min-width:0">
-        <div class="album-name">${esc(a.album_name) || "Unbekanntes Album"}</div>
-        <div class="album-meta">${esc(a.owner)} · ${esc(a.photo_count)} Fotos</div>
-        <label class="album-meta">Anteil
+        <div class="album-name">${esc(a.album_name) || t("Unbekanntes Album")}</div>
+        <div class="album-meta">${t("{o} · {n} Fotos", { o: esc(a.owner), n: esc(a.photo_count) })}</div>
+        <label class="album-meta">${t("Anteil")}
           <select class="share-select" onchange="setShare('${esc(a.token)}', this.value)">
-            <option value="">automatisch</option>
+            <option value="">${t("automatisch")}</option>
             ${[5,10,20,30,40,50,60,70,80,90,100].map(v => `<option value="${v}" ${a.share === v ? "selected" : ""}>${v} %</option>`).join("")}
           </select>
         </label>
@@ -893,11 +1090,11 @@ let _peopleShare = null;
 function peopleCard() {
   return `<div class="album-row" style="flex-wrap:wrap">
     <div style="flex:1;min-width:0">
-      <div class="album-name">Bilder mit Menschen</div>
-      <div class="album-meta">Anteil innerhalb jedes Albums, in dem Menschen vorkommen. Alben ohne Menschen (z. B. Katzen) bleiben, wie sie sind. Die Erkennung läuft auf centre und braucht nach dem Hinzufügen eines Albums einen Moment.</div>
+      <div class="album-name">${t("Bilder mit Menschen")}</div>
+      <div class="album-meta">${t("Anteil innerhalb jedes Albums, in dem Menschen vorkommen. Alben ohne Menschen (z. B. Katzen) bleiben, wie sie sind. Die Erkennung läuft auf dem Registry-Server und braucht nach dem Hinzufügen eines Albums einen Moment.")}</div>
     </div>
     <select class="share-select" onchange="setPeopleShare(this.value)">
-      <option value="">aus</option>
+      <option value="">${t("aus")}</option>
       ${[10,20,30,40,50,60,70,80,90].map(v => `<option value="${v}" ${_peopleShare === v ? "selected" : ""}>${v} %</option>`).join("")}
     </select>
   </div>`;
@@ -906,16 +1103,16 @@ function peopleCard() {
 async function setPeopleShare(value) {
   _peopleShare = value ? Number(value) : null;
   const r = await api("/api/config/filters", { method: "POST", body: JSON.stringify({ people_share: _peopleShare }) });
-  if (!r.ok) { toast(r.error || "Speichern fehlgeschlagen"); return; }
-  toast("Gespeichert, wird angewendet …");
+  if (!r.ok) { toast(r.error ? te(r.error) : t("Speichern fehlgeschlagen")); return; }
+  toast(t("Gespeichert, wird angewendet …"));
   clearTimeout(_shareTimer);
   _shareTimer = setTimeout(() => api("/api/sync", { method: "POST" }), 3000);
 }
 
 function shareNote() {
   const sum = _albumData.filter(a => a.enabled && a.share).reduce((s, a) => s + a.share, 0);
-  const text = sum > 100 ? `Zusammen ${sum} %: wird anteilig auf 100 % verteilt.`
-    : "Alben auf „automatisch“ teilen sich den Rest nach ihrer Foto-Anzahl.";
+  const text = sum > 100 ? t("Zusammen {sum} %: wird anteilig auf 100 % verteilt.", { sum })
+    : t("Alben auf „automatisch“ teilen sich den Rest nach ihrer Foto-Anzahl.");
   return `<p class="album-meta" style="padding:8px 0">${text}</p>`;
 }
 
@@ -925,8 +1122,8 @@ async function setShare(token, value) {
   if (album) album.share = value ? Number(value) : null;
   const shares = Object.fromEntries(_albumData.filter(a => a.share).map(a => [a.token, a.share]));
   const r = await api("/api/config/filters", { method: "POST", body: JSON.stringify({ album_shares: shares }) });
-  if (!r.ok) { toast(r.error || "Speichern fehlgeschlagen"); return; }
-  toast("Gespeichert, wird angewendet …");
+  if (!r.ok) { toast(r.error ? te(r.error) : t("Speichern fehlgeschlagen")); return; }
+  toast(t("Gespeichert, wird angewendet …"));
   // The queue is built by the sync; wait for further changes, then run it once
   clearTimeout(_shareTimer);
   _shareTimer = setTimeout(() => api("/api/sync", { method: "POST" }), 3000);
@@ -970,7 +1167,7 @@ async function saveOverlay() {
       location:   document.getElementById("fieldLocation").checked,
     }
   })});
-  toast("Gespeichert");
+  toast(t("Gespeichert"));
 }
 
 async function saveDisplay() {
@@ -979,13 +1176,13 @@ async function saveDisplay() {
                   order: document.getElementById("rotOrder").value },
     transition: { style: document.getElementById("transStyle").value },
   })});
-  toast("Gespeichert");
+  toast(t("Gespeichert"));
 }
 
 // ── Schedule ─────────────────────────────────────────────────────────
 let _periods = [];
 let _saveTimer = null;
-const DAYS = [["mon","Mo"],["tue","Di"],["wed","Mi"],["thu","Do"],["fri","Fr"],["sat","Sa"],["sun","So"]];
+const DAYS = [["mon","Mo"],["tue","Di"],["wed","Mi"],["thu","Do"],["fri","Fr"],["sat","Sa"],["sun","So"]].map(([k, l]) => [k, t(l)]);
 
 async function loadSchedule() {
   if (_saveTimer) return;   // keep edits that are about to be saved
@@ -1000,7 +1197,7 @@ function renderPeriods() {
       <input type="time" value="${p.start}" onchange="_periods[${i}].start=this.value;saveScheduleSoon()">
       <div class="period-sep">–</div>
       <input type="time" value="${p.end}"   onchange="_periods[${i}].end=this.value;saveScheduleSoon()">
-      <button class="period-del" onclick="removePeriod(${i})" title="Entfernen">
+      <button class="period-del" onclick="removePeriod(${i})" title="${t("Entfernen")}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -1026,29 +1223,29 @@ function saveScheduleSoon() { clearTimeout(_saveTimer); _saveTimer = setTimeout(
 
 async function saveSchedule() {
   _saveTimer = null;
-  if (_periods.some(p => !p.start || !p.end)) { toast("Bitte Start und Ende ausfüllen"); return; }
+  if (_periods.some(p => !p.start || !p.end)) { toast(t("Bitte Start und Ende ausfüllen")); return; }
   const r = await api("/api/config/schedule", { method: "POST", body: JSON.stringify({ active_periods: _periods }) });
-  toast(r.ok ? "Zeitplan gespeichert" : (r.error || "Speichern fehlgeschlagen"));
+  toast(r.ok ? t("Zeitplan gespeichert") : (r.error ? te(r.error) : t("Speichern fehlgeschlagen")));
 }
 
 // ── Calendar ─────────────────────────────────────────────────────────
-const CAL_KINDS = { auto: "Automatisch", appointment: "Termine", birthday: "Geburtstage", holiday: "Feiertage",
-                    observance: "Gedenktage", vacation: "Urlaub", school_holiday: "Schulferien" };
+const CAL_KINDS = { auto: t("Automatisch"), appointment: t("Termine"), birthday: t("Geburtstage"), holiday: t("Feiertage"),
+                    observance: t("Gedenktage"), vacation: t("Urlaub"), school_holiday: t("Schulferien") };
 let _cal = null;
 
 function ago(when) {   // ISO string or epoch seconds
-  const t = typeof when === "number" ? when * 1000 : Date.parse(when);
-  if (!t) return "nie";
-  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
-  if (m < 2) return "gerade eben";
-  if (m < 60) return `vor ${m} Min.`;
-  if (m < 2880) return `vor ${Math.round(m / 60)} Std.`;
-  return `vor ${Math.round(m / 1440)} Tagen`;
+  const at = typeof when === "number" ? when * 1000 : Date.parse(when);
+  if (!at) return t("nie");
+  const m = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (m < 2) return t("gerade eben");
+  if (m < 60) return t("vor {m} Min.", { m });
+  if (m < 2880) return t("vor {m} Std.", { m: Math.round(m / 60) });
+  return t("vor {m} Tagen", { m: Math.round(m / 1440) });
 }
 
 async function loadCalendar() {
   let d;
-  try { d = await api("/api/calendar"); } catch { toast("Kalender nicht ladbar"); return; }
+  try { d = await api("/api/calendar"); } catch { toast(t("Kalender nicht ladbar")); return; }
   _cal = d;
   const c = d.config;
   document.getElementById("calEnabled").checked = c.enabled;
@@ -1061,32 +1258,32 @@ async function loadCalendar() {
   syncSegs();
 
   const n = c.ids.length;
-  let status = n ? `${n} Kalender gewählt` : "Kein Kalender gewählt";
-  if (d.calendar_mtime) status += ` · Stand ${ago(d.calendar_mtime)}`;
-  if (!d.registry_ok) status += " · Registry nicht erreichbar";
+  let status = n ? t("{n} Kalender gewählt", { n }) : t("Kein Kalender gewählt");
+  if (d.calendar_mtime) status += t(" · Stand {x}", { x: ago(d.calendar_mtime) });
+  if (!d.registry_ok) status += t(" · Registry nicht erreichbar");
   document.getElementById("calStatus").textContent = status;
 
   const el = document.getElementById("calList");
   if (!d.registry_ok) {
-    el.innerHTML = '<div class="cal-note err">Die Registry ist nicht erreichbar. Die gespeicherte Auswahl bleibt erhalten.</div>';
+    el.innerHTML = '<div class="cal-note err">' + t("Die Registry ist nicht erreichbar. Die gespeicherte Auswahl bleibt erhalten.") + '</div>';
   } else if (!d.calendars.length) {
-    el.innerHTML = '<div class="cal-note">Noch keine Kalender. Füge unten einen hinzu.</div>';
+    el.innerHTML = '<div class="cal-note">' + t("Noch keine Kalender. Füge unten einen hinzu.") + '</div>';
   } else {
     el.innerHTML = d.calendars.map(k => {
-      const meta = [CAL_KINDS[k.kind] || k.kind, k.url_host, k.error ? "" : "aktualisiert " + ago(k.last_ok)].filter(Boolean).join(" · ");
+      const meta = [CAL_KINDS[k.kind] || k.kind, k.url_host, k.error ? "" : t("aktualisiert {x}", { x: ago(k.last_ok) })].filter(Boolean).join(" · ");
       return `
       <div class="cal-row">
         <span class="cal-dot" style="${k.color ? `background:${esc(k.color)}` : ""}"></span>
         <div class="cal-main">
           <div class="cal-name">${esc(k.name)}</div>
           <div class="cal-meta">${esc(meta)}</div>
-          ${k.error ? `<div class="cal-meta err">Fehler: ${esc(k.error)}</div>` : ""}
+          ${k.error ? `<div class="cal-meta err">${t("Fehler: {e}", { e: esc(k.error) })}</div>` : ""}
         </div>
         <label class="toggle">
           <input type="checkbox" data-action="select" data-id="${esc(k.id)}" ${k.selected ? "checked" : ""}>
           <span class="toggle-track"></span>
         </label>
-        <button class="cal-del" data-action="delete" data-id="${esc(k.id)}" title="Löschen" aria-label="Kalender löschen">
+        <button class="cal-del" data-action="delete" data-id="${esc(k.id)}" title="${t("Löschen")}" aria-label="${t("Kalender löschen")}">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>`;
@@ -1097,13 +1294,13 @@ async function loadCalendar() {
 async function loadWeather() {
   const w = await api("/api/weather");
   document.getElementById("wxEnabled").checked = w.enabled;
-  document.getElementById("wxCurrent").textContent = w.latitude == null ? "Noch kein Ort gewählt" : "Aktueller Ort: " + w.place;
-  document.getElementById("wxStatus").textContent = "Vorhersage von Open-Meteo.com";
+  document.getElementById("wxCurrent").textContent = w.latitude == null ? t("Noch kein Ort gewählt") : t("Aktueller Ort: {p}", { p: w.place });
+  document.getElementById("wxStatus").textContent = t("Vorhersage von Open-Meteo.com");
 }
 
 async function saveWeather(patch) {
   const r = await api("/api/config/weather", { method: "POST", body: JSON.stringify(patch) });
-  toast(r.error ? "Fehler: " + r.error : "Gespeichert", r.error ? 3500 : 2200);
+  toast(r.error ? t("Fehler: {e}", { e: te(r.error) }) : t("Gespeichert"), r.error ? 3500 : 2200);
   await loadWeather();
 }
 document.getElementById("wxEnabled").addEventListener("change", e => saveWeather({ enabled: e.target.checked }));
@@ -1120,8 +1317,8 @@ document.getElementById("wxPlace").addEventListener("input", e => {
     if (document.getElementById("wxPlace").value.trim() !== q) return;   // a newer search is under way
     _wxHits = Array.isArray(r) ? r : [];
     wxBox.hidden = false;
-    wxBox.innerHTML = r.error ? `<div class="cal-note err">${esc(r.error)}</div>`
-      : !_wxHits.length ? '<div class="cal-note">Nichts gefunden</div>'
+    wxBox.innerHTML = r.error ? `<div class="cal-note err">${esc(te(r.error))}</div>`
+      : !_wxHits.length ? '<div class="cal-note">' + t("Nichts gefunden") + '</div>'
       : _wxHits.map((h, i) => { const [name, ...rest] = h.place.split(", ");
           return `<button type="button" class="hit" data-i="${i}">${esc(name)}<small>${esc(rest.join(", "))}</small></button>`; }).join("");
   }, 300);
@@ -1137,7 +1334,7 @@ wxBox.addEventListener("click", async e => {
 
 async function saveCalendarCfg(patch) {
   const r = await api("/api/config/calendar", { method: "POST", body: JSON.stringify(patch) });
-  toast(r.error ? "Fehler: " + r.error : "Gespeichert", r.error ? 3500 : 2200);
+  toast(r.error ? t("Fehler: {e}", { e: te(r.error) }) : t("Gespeichert"), r.error ? 3500 : 2200);
   await loadCalendar();
 }
 
@@ -1148,24 +1345,24 @@ async function addCalendar() {
     kind: document.getElementById("calNewKind").value,
   };
   if (document.getElementById("calNewColorOn").checked) body.color = document.getElementById("calNewColor").value;
-  if (!body.name || !body.url) { toast("Name und Adresse eingeben"); return; }
+  if (!body.name || !body.url) { toast(t("Name und Adresse eingeben")); return; }
   const btn = document.getElementById("calAddBtn");
   btn.disabled = true;
   try {
     const r = await api("/api/calendar/sources", { method: "POST", body: JSON.stringify(body) });
-    if (r.error) { toast("Fehler: " + r.error, 4000); return; }
+    if (r.error) { toast(t("Fehler: {e}", { e: te(r.error) }), 4000); return; }
     document.getElementById("calNewName").value = "";
     document.getElementById("calNewUrl").value = "";
-    toast("Kalender hinzugefügt");
+    toast(t("Kalender hinzugefügt"));
     await loadCalendar();
   } finally { btn.disabled = false; }
 }
 
 async function deleteCalendar(id) {
   const k = _cal?.calendars.find(x => x.id === id);
-  if (!confirm(`„${k ? k.name : "Kalender"}“ für alle Rahmen entfernen?`)) return;
+  if (!confirm(t("„{n}“ für alle Rahmen entfernen?", { n: k ? k.name : t("Kalender") }))) return;
   const r = await api("/api/calendar/sources/" + encodeURIComponent(id), { method: "DELETE" });
-  toast(r.error ? "Fehler: " + r.error : "Kalender entfernt", r.error ? 3500 : 2200);
+  toast(r.error ? t("Fehler: {e}", { e: te(r.error) }) : t("Kalender entfernt"), r.error ? 3500 : 2200);
   await loadCalendar();
 }
 
@@ -1188,6 +1385,10 @@ _calTab.addEventListener("click", e => {
   if (b.dataset.action === "delete") deleteCalendar(b.dataset.id);
   if (b.dataset.action === "add") addCalendar();
 });
+
+document.getElementById("uiLang").value = LANG;
+syncSegs();
+document.getElementById("uiLang").addEventListener("change", e => { localStorage.setItem("lang", e.target.value); location.reload(); });
 
 // ── Init ─────────────────────────────────────────────────────────────
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

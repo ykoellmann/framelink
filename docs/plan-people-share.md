@@ -14,7 +14,7 @@ Was die Fotos schon mitbringen (am Rom-Album geprüft): Apples Personenfelder si
 
 ## Wo es läuft
 
-Auf **centre** in der Registry, nicht auf dem Pi (512 MB RAM). Alles bleibt lokal, kein fremder Dienst.
+Auf dem **Registry-Server**, nicht auf dem Pi (512 MB RAM). Alles bleibt lokal, kein fremder Dienst.
 
 - Erkennung: OpenCV mit dem kleinen Modell YuNet. Lizenz und Laufzeit werden beim Bauen geprüft.
 - Die Registry sieht jedes Foto **einmal** an und speichert nur Zahlen: Anzahl Gesichter, Größe des größten.
@@ -33,7 +33,7 @@ Folge: Der eingestellte Anteil gilt für die Alben, in denen Menschen vorkommen,
 
 ## Ergebnis des Probelaufs (Phase 0)
 
-168 Fotos aus zwei Alben, auf centre in einem Wegwerf-Container ausgewertet: 31 ms je Foto. Die kleinen Vorschaubilder (360 px) reichen, sie liefern bei 98 bis 100 % der Fotos dasselbe Ergebnis wie die großen. 143 Fotos ohne Gesicht, 25 mit. Selfies decken 3,5 bis 15 % der Bildfläche ab, ein Passant im Hintergrund 0,1 %. Schwelle deshalb **2 %** (`filters.people_min_face_area`).
+168 Fotos aus zwei Alben, auf dem Registry-Server in einem Wegwerf-Container ausgewertet: 31 ms je Foto. Die kleinen Vorschaubilder (360 px) reichen, sie liefern bei 98 bis 100 % der Fotos dasselbe Ergebnis wie die großen. 143 Fotos ohne Gesicht, 25 mit. Selfies decken 3,5 bis 15 % der Bildfläche ab, ein Passant im Hintergrund 0,1 %. Schwelle deshalb **2 %** (`filters.people_min_face_area`).
 
 ## Phasen
 
@@ -49,7 +49,7 @@ Nach Phase 0 kann man noch ohne Verlust abbrechen oder umplanen.
 ## Phase 3: bestimmte Personen
 
 - Je Person ein paar Beispielfotos hochladen, Vergleich der Gesichtsmerkmale (OpenCV SFace).
-- Das sind **biometrische Daten** deiner Familie: nur auf centre, mit Einverständnis der Personen, jederzeit löschbar.
+- Das sind **biometrische Daten** deiner Familie: nur auf dem Registry-Server, mit Einverständnis der Personen, jederzeit löschbar.
 - Seitliche Gesichter, Sonnenbrillen und Kinder, die wachsen, werden öfter verwechselt.
 - Baut auf Phase 1 und 2 auf und ändert dort nichts Grundsätzliches. Entscheidung erst, wenn der Menschen-Anteil läuft.
 

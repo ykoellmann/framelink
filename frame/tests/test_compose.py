@@ -180,8 +180,8 @@ def test_feather_mask_can_keep_the_bottom_edge_hard():
 
 def test_a_long_right_side_may_use_the_room_a_short_left_side_leaves():
     from framelink_frame.display import footer
-    f = footer.render_footer(1440, 77, 19.2, "dark", ["Yannik"], ["27. August 2026", "Provinz Västra Götaland, Schweden"])
-    g = footer.render_footer(1440, 77, 19.2, "dark", ["Yannik"], ["27. August 2026", "Provinz Västra Götaland, Schweden"])
+    f = footer.render_footer(1440, 77, 19.2, "dark", ["Anna"], ["27. August 2026", "Provinz Västra Götaland, Schweden"])
+    g = footer.render_footer(1440, 77, 19.2, "dark", ["Anna"], ["27. August 2026", "Provinz Västra Götaland, Schweden"])
     assert f.tobytes() == g.tobytes()
     right = [x for x in range(720, 1440) if any(f.getpixel((x, y))[3] > 0 for y in range(77))]
     assert right and max(right) < 1440 - 2 * 19.2 + 2         # bleibt im Rand
