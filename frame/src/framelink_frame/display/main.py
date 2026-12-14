@@ -338,7 +338,8 @@ class DisplayService:
         text = self.overlay.clock_text(cal.timezone)
         got = time_tile(text, self.cal_entries, today_in(cal.timezone), (self.screen_w - pane_w, self.screen_h),
                         style=cal.style, horizon=cal.horizon_weeks, multi_line=cal.multi_line, weather=self.cal_weather, countdown=cal.countdown,
-                        pad=compose.sidebar_pad((self.screen_w, self.screen_h), cal))
+                        pad=compose.sidebar_pad((self.screen_w, self.screen_h), cal),
+                        base=compose.sidebar_base((self.screen_w, self.screen_h), cal))
         if got is None:
             return False
         tile, (x, y) = got

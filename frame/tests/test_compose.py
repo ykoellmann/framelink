@@ -269,3 +269,14 @@ def test_card_layout_uses_one_spacing_everywhere():
     gh, free, foot = compose.bands([4 / 3], pw - pad, size[1], u, PAD_U, footer.CARD_FOOT_U)
     assert free == pad and foot == round(footer.CARD_FOOT_U * u)                    # photo: top; info line: PAD above and below the text
     assert compose.sidebar_pad(size, CalendarConfig(enabled=True, edge="hard")) is None
+
+
+def test_wider_sidebar_keeps_type_size_and_weeks():
+    from framelink_frame.sidebar import render as sb
+    entries = FIXTURE["entries"]
+    normal = sb._get(entries, TODAY, (480, 1080), "dark", 4, True, "zebra", None, False, False, 13, 480)[1]
+    wide = sb._get(entries, TODAY, (567, 1080), "dark", 4, True, "zebra", None, False, False, 13, 480)[1]
+    assert wide.u == normal.u and wide.weeks == normal.weeks and wide.sc == normal.sc   # same type, same rows
+    assert wide.inner_w > normal.inner_w                                              # only more room for the text
+    scaled = sb._get(entries, TODAY, (567, 1080), "dark", 4, True, "zebra", None, False, False, 13, None)[1]
+    assert scaled.u > normal.u                                                        # without `base` the type would grow

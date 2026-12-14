@@ -216,6 +216,12 @@ def sidebar_pad(size: tuple[int, int], cal) -> int | None:
     return round(PAD_U * size[0] / 100) if cal.edge == "card" else None
 
 
+def sidebar_base(size: tuple[int, int], cal) -> int | None:
+    """Width (px) that sets the sidebar's type size in the card layout: the normal quarter of the screen. A wider
+    sidebar (the photo left room) keeps the same type and rows and just has more room for the text."""
+    return size[0] - round(size[0] * PANE_FRACTION) if cal.edge == "card" else None
+
+
 def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
     return bands(aspects, pane_w, sh, u)[2]
 
@@ -313,7 +319,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         full.paste(glass_full.crop((pane_w, 0, sw, sh)), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
                           multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown,
-                          pad=sidebar_pad(size, cal))
+                          pad=sidebar_pad(size, cal), base=sidebar_base(size, cal))
     if glass:   # one continuous surface: no edge line between the sidebar and the photo area
         side = side.copy()
         side.paste(Image.new("RGBA", (1, sh), THEMES["glass"].panel), (0, 0))

@@ -348,9 +348,10 @@ def _block(data: CalData, week: date, u: float, x: float, y: float, w: float, rh
 
 
 def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, multi_line: bool,
-          rows_mode: str, spread: bool, show_time: bool = False, pad: float | None = None) -> Layout:
+          rows_mode: str, spread: bool, show_time: bool = False, pad: float | None = None,
+          base: float | None = None) -> Layout:
     w, h = size
-    u = w / 25
+    u = (base or w) / 25   # base: width that sets the type size; a wider bar then only gets more room for text
     pad_x, pad_y = (PAD_X * u, PAD_Y * u) if pad is None else (float(pad), float(pad))   # pad in px: Rand rundum
     inner = w - 2 * pad_x
     rh, rf = P[max(weeks, 2)][0] * sc * u, P[max(weeks, 2)][1] * sc * u
@@ -375,7 +376,8 @@ def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, mul
 
 
 def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool = True, rows_mode: str = "zebra",
-                 show_time: bool = False, countdown: bool = False, pad: float | None = None) -> Layout:
+                 show_time: bool = False, countdown: bool = False, pad: float | None = None,
+                 base: float | None = None) -> Layout:
     """Wählt Wochenzahl und ein-/mehrzeilig so, dass nichts überläuft, und füllt die Höhe: die Schrift wächst
     stufenlos bis zur größten Größe, die für die gewählte Wochenzahl noch passt (Rest verteilt `spread`)."""
     horizon = max(2, min(4, int(horizon)))
@@ -386,7 +388,7 @@ def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool 
         global _FIT
         _FIT = True
         try:
-            return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time, pad).height
+            return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time, pad, base).height
         finally:
             _FIT = False
 
@@ -402,8 +404,8 @@ def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool 
                 for _ in range(7):   # Bisektion: größter Maßstab, der passt
                     m = (a + b) / 2
                     a, b = (m, b) if height(weeks, one_line, m) <= budget else (a, m)
-            return _make(data, size, weeks, a, one_line, multi_line, rows_mode, True, show_time, pad)
+            return _make(data, size, weeks, a, one_line, multi_line, rows_mode, True, show_time, pad, base)
     for sc in SC[1]:  # Notanker: eine Woche, je Tag nur ein Eintrag
         if height(1, True, sc) <= budget:
             break
-    return _make(data, size, 1, sc, True, multi_line, rows_mode, True, show_time, pad)
+    return _make(data, size, 1, sc, True, multi_line, rows_mode, True, show_time, pad, base)
