@@ -11,7 +11,7 @@ import functools
 from datetime import date
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from .. import i18n
 from ..sidebar import render_sidebar
@@ -214,19 +214,27 @@ def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
     return bands(aspects, pane_w, sh, u)[2]
 
 
-def _card_look(canvas: Image.Image, group: Image.Image, rects, origin, radius: int, u: float) -> None:
-    """Soft shadow under every photo of the group and rounded corners (alpha of `group`)."""
+def _round_corners(group: Image.Image, rects, origin, radius: int) -> None:
+    """Rounded corners for every photo of the group (alpha of `group`), smoothed by supersampling."""
     gx, gy = origin
-    k = 4                                                   # supersampling for smooth corners
-    shadow = Image.new("L", canvas.size, 0)
+    k = 4
     alpha = Image.new("L", (group.width * k, group.height * k), 0)
-    from PIL import ImageDraw
+    draw = ImageDraw.Draw(alpha)
     for x, y, w, h in rects:
-        ImageDraw.Draw(alpha).rounded_rectangle(((x - gx) * k, (y - gy) * k, (x - gx + w) * k - 1, (y - gy + h) * k - 1), radius * k, fill=255)
-        ImageDraw.Draw(shadow).rounded_rectangle((x, y + round(0.3 * u), x + w - 1, y + h - 1 + round(0.3 * u)), radius, fill=90)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(0.8 * u))
-    canvas.alpha_composite(Image.merge("RGBA", (Image.new("L", canvas.size, 0),) * 3 + (shadow,)))
+        draw.rounded_rectangle(((x - gx) * k, (y - gy) * k, (x - gx + w) * k - 1, (y - gy + h) * k - 1), radius * k, fill=255)
     group.putalpha(ImageChops.multiply(group.getchannel("A"), alpha.resize(group.size, Image.LANCZOS)))
+
+
+def _card_shadow(full: Image.Image, rects, radius: int, u: float) -> None:
+    """Soft shadow under the photos, drawn over the whole screen so the sidebar edge does not cut it off.
+    Done at 1/4 size: a shadow is smooth anyway."""
+    k = 4
+    small = Image.new("L", (full.width // k, full.height // k), 0)
+    draw, dy = ImageDraw.Draw(small), round(0.3 * u)
+    for x, y, w, h in rects:
+        draw.rounded_rectangle(((x) // k, (y + dy) // k, (x + w - 1) // k, (y + h - 1 + dy) // k), radius // k, fill=90)
+    shadow = small.filter(ImageFilter.GaussianBlur(0.5 * u / k)).resize(full.size, Image.BILINEAR)
+    full.paste((0, 0, 0), None, shadow)
 
 
 def _aspect(path: Path) -> float:
@@ -281,7 +289,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     for photo, r in zip(photos, rects):
         group.paste(photo, (r[0] - gx, r[1] - gy))
     if card:
-        _card_look(canvas, group, rects, (gx, gy), round(CARD_RADIUS_U * u), u)
+        _round_corners(group, rects, (gx, gy), round(CARD_RADIUS_U * u))
     fe = round(EDGE_FEATHER_U[cal.edge] * u)
     if cal.edge == "mirror" and any(free):
         canvas.alpha_composite(mirror_layer(group, (gx, gy), (pane_w, sh), free, u, fe))
@@ -289,7 +297,8 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         mask = feather_mask(gw, gh, fe if free[0] else 0, fe if free[1] else 0, fade_bottom=info is None or info_top,
                             fade_top=info is None or not info_top)
         group.putalpha(ImageChops.multiply(group.getchannel("A"), mask))
-    canvas.alpha_composite(group, (gx, gy))
+    if not card:
+        canvas.alpha_composite(group, (gx, gy))
 
     full = Image.new("RGB", (sw, sh))
     full.paste(canvas.convert("RGB"), (0, 0))
@@ -301,6 +310,9 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         side = side.copy()
         side.paste(Image.new("RGBA", (1, sh), THEMES["glass"].panel), (0, 0))
     full.paste(side, (pane_w, 0), side)
+    if card:    # after the sidebar: the shadow reaches over the seam instead of stopping at it
+        _card_shadow(full, rects, round(CARD_RADIUS_U * u), u)
+        full.paste(group, (gx, gy), group)
     if info is not None:
         foot = render_footer(pane_w + mg, foot_h, u, cal.style, *info)   # card: the right text edge sits 1 u inside the photo edge, like the left one
         full.paste(foot, (0, 0 if info_top else area_h), foot)
