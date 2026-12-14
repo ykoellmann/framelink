@@ -28,6 +28,12 @@ Ideen und Entscheidungen, die noch nicht gebaut sind. Stand: 2026-12-12.
 |---|---|---|
 | **Bestimmte Personen erkennen** | gemerkt | Phase 3 in `plan-people-share.md`. Biometrische Daten der Familie: nur auf dem Registry-Server, mit Einverständnis, löschbar. |
 
+## Quellen
+
+| Idee | Stand | Notiz |
+|---|---|---|
+| **Weitere Fotoquellen** (Ordner, SMB, WebDAV, SFTP, Cloud-Speicher) | geplant | Plan: `plan-sources.md`. Grundlage ist rclone, Framelink liest nur einen Ordner. Google Fotos geht nicht (Googles Schnittstelle seit 31.03.2025). |
+
 ## Überwachung (zurückgestellt, später)
 
 | Idee | Stand | Notiz |
