@@ -6,12 +6,12 @@ import httpx
 FORECAST = "https://api.open-meteo.com/v1/forecast"
 GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 
-# WMO weather code -> (icon, German text); the first matching range wins
+# WMO weather code -> (icon, text key of i18n.WORDS); the first matching range wins
 _WMO = [
-    (0, "sun", "Sonnig"), (1, "partly", "Heiter"), (2, "partly", "Wolkig"), (3, "cloud", "Bedeckt"),
-    (48, "fog", "Nebel"), (55, "rain", "Nieselregen"), (57, "rain", "Eisregen"), (65, "rain", "Regen"),
-    (67, "rain", "Eisregen"), (77, "snow", "Schnee"), (82, "rain", "Schauer"), (86, "snow", "Schneeschauer"),
-    (99, "storm", "Gewitter"),
+    (0, "sun", "sunny"), (1, "partly", "fair"), (2, "partly", "cloudy"), (3, "cloud", "overcast"),
+    (48, "fog", "fog"), (55, "rain", "drizzle"), (57, "rain", "freezing_rain"), (65, "rain", "rain"),
+    (67, "rain", "freezing_rain"), (77, "snow", "snow"), (82, "rain", "showers"), (86, "snow", "snow_showers"),
+    (99, "storm", "thunder"),
 ]
 
 
@@ -19,7 +19,7 @@ def describe(code: int) -> tuple[str, str]:
     for upto, icon, text in _WMO:
         if code <= upto:
             return icon, text
-    return "cloud", "Bedeckt"
+    return "cloud", "overcast"
 
 
 def _get(url: str, **params) -> dict:

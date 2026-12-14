@@ -225,3 +225,31 @@ def test_card_edge_sidebar_takes_leftover_width_up_to_the_cap():
     assert compose.pane_width([3 / 4, 3 / 4], size, card, True) >= plain - 2
     # other edges keep the fixed 75 %
     assert compose.pane_width([4 / 3], size, CalendarConfig(enabled=True, edge="hard"), True) == plain
+
+
+def test_language_changes_names_dates_and_weather_words():
+    from datetime import date
+    from framelink_frame import i18n
+    try:
+        i18n.set_language("de")
+        assert (i18n.dow(0), i18n.dow_long(5), i18n.month_long(12), i18n.word("rain"), i18n.word("week")) == ("Mo", "Samstag", "Dezember", "Regen", "KW")
+        assert i18n.date_long(date(2024, 7, 14)) == "14. Juli 2024" and i18n.word("Sonnig") == "Sonnig"   # old stored text stays
+        i18n.set_language("en")
+        assert (i18n.dow(1), i18n.dow_long(5), i18n.month_long(12), i18n.word("rain")) == ("Tu", "Saturday", "December", "Rain")
+        assert i18n.date_long(date(2024, 7, 14)) == "July 14, 2024" and i18n.word("in_days", n=3) == "in 3 d"
+        i18n.set_language("xx")   # no table: English words
+        assert i18n.word("rain") == "Rain"
+    finally:
+        i18n.set_language("de")
+
+
+def test_sidebar_cache_follows_the_language():
+    from framelink_frame import i18n
+    from framelink_frame.sidebar.render import render_sidebar
+    try:
+        i18n.set_language("de")
+        de = render_sidebar(FIXTURE["entries"], TODAY, (480, 1080))
+        i18n.set_language("en")
+        assert de.tobytes() != render_sidebar(FIXTURE["entries"], TODAY, (480, 1080)).tobytes()
+    finally:
+        i18n.set_language("de")

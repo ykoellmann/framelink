@@ -123,6 +123,7 @@ class CalendarConfig(BaseModel):
     style: Literal["dark", "glass", "light"] = "dark"
     horizon_weeks: int = Field(4, ge=2, le=4)   # at most this many weeks; fewer if they do not fit
     multi_line: bool = True
+    language: str = "de"   # day / month names, dates and weather words: de en fr es it nl (other Babel locales: English words)
     countdown: bool = False   # "in N T." at the row end for days with events beyond the weather forecast
     edge: Literal["hard", "soft", "softer", "mirror", "card"] = "softer"
 

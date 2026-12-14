@@ -1,13 +1,62 @@
 # Framelink
 
-A self-hosted Raspberry Pi photo frame that pulls from iCloud Shared Albums — no Apple account on the device, no persistent cloud tunnel on the frame, no proprietary apps.
+A self-hosted photo frame for a Raspberry Pi: your family's iCloud Shared Albums on a TV or monitor, with a calendar, the weather and the date next to the photo. No Apple account on the device, no proprietary apps, no cloud service in between.
+
+<p align="center">
+  <img src="docs/screenshots/hero-en-glass-pair.jpg" alt="Two portrait photos side by side, the calendar and weather on the right, place, date and name below" width="100%">
+</p>
+
+## Features
+
+**Photos**
+- Pulls from iCloud Shared Albums by their public link, so the Pi never holds an Apple login
+- Never shows the same photo twice in a row (view history with time-decay scoring), prefers photos from the current season, and shows more of the photos with people in them
+- Two portrait photos side by side, a single photo otherwise; every photo is shown whole, never cropped
+- Info line under the photo: place, date and person, the same for every photo format; at the bottom or top
+
+**Calendar and weather**
+- A sidebar with the big date and the next two to four weeks: appointments, birthdays, holidays and school holidays from public ICS feeds, trips as coloured strips
+- Weather from [Open-Meteo](https://open-meteo.com) (no account, no key): today's conditions, rain, wind and time, plus a forecast icon per day; look up your place by name in the web UI
+- The text fills the sidebar to the last pixel: more entries, smaller text, never cut off
+
+**Looks**
+- Three styles, **glass**, **dark** and **light**, one surface for the photo area, the info line and the calendar
+- The photo as a card with an even margin and the calendar growing into the space the photo leaves over; other photo edges: soft, softer, mirrored, hard
+- Six languages (day and month names, dates, weather, week label): Deutsch, English, Français, Español, Italiano, Nederlands
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/style-glass.jpg" alt="Glass style"></td>
+    <td width="33%"><img src="docs/screenshots/style-dark.jpg" alt="Dark style"></td>
+    <td width="33%"><img src="docs/screenshots/style-light.jpg" alt="Light style"></td>
+  </tr>
+  <tr>
+    <td align="center">Glass</td><td align="center">Dark</td><td align="center">Light</td>
+  </tr>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/lang-de.jpg" alt="German"></td>
+    <td width="33%"><img src="docs/screenshots/lang-fr.jpg" alt="French"></td>
+    <td width="33%"><img src="docs/screenshots/hero-en-glass-pair.jpg" alt="English"></td>
+  </tr>
+  <tr>
+    <td align="center">Deutsch</td><td align="center">Français</td><td align="center">English</td>
+  </tr>
+</table>
+
+**Running it**
+- A web UI for your phone (installable as an app): next photo, pause, hide a photo, albums, schedule, calendars, weather, style and language
+- Turns the TV off outside the hours you set (HDMI-CEC)
+- One command to install on the Pi, `framelink-update` to update, the registry as a Docker image
+- The demo calendars and photos in these screenshots are made up; the photos are public domain, see [docs/screenshots](docs/screenshots/README.md)
+
+---
 
 ```
 iPhone (family)
     │  share iCloud album → iOS Shortcut → Registry API
     ▼
 Homelab server  ── registry/  (FastAPI + SQLite, Docker)
-    │  GET /api/albums
+    │  GET /api/albums, /api/calendars
     ▼
 Pi Zero 2W  ── frame/  (sync + pygame display + Flask web UI)
     │
@@ -204,6 +253,14 @@ calendar:                # sidebar with a date header and a 2-4 week timeline, s
   horizon_weeks: 4       # 2-4; fewer weeks are shown automatically if they do not fit
   multi_line: true       # up to 2 lines per day instead of 1 line + "+n"
   edge: softer           # photo edge toward free space: hard | soft | softer | mirror | card
+  language: de           # day and month names, dates, weather, week label: de | en | fr | es | it | nl
+  countdown: false       # "in N d" at the row end for days beyond the weather forecast
+
+weather:                 # Open-Meteo, shown in the sidebar when the calendar is on
+  enabled: false
+  place: Hamburg         # shown in the web UI; the coordinates below are what counts
+  latitude: 53.55
+  longitude: 10.0
 ```
 
 The calendar is off by default; existing frames look exactly as before until it is enabled.
@@ -217,14 +274,12 @@ LAN access: `http://frame.local:5000`
 
 Install as an app on iPhone/Android: browser → Share → "Add to Home Screen".
 
+Two tabs at the bottom. The web UI itself is in German.
+
 | Tab | Function |
 |---|---|
-| Remote | Next photo, pause, permanently hide current photo |
-| Display | Overlay fields, rotation interval, transition style |
-| Albums | Enable/disable individual albums |
-| Schedule | Active time periods |
-| Calendar | Switch the sidebar on/off, choose calendars, style and weeks, add or delete calendars |
-| System | Cache status, manual sync trigger |
+| Steuerung | Next photo, pause, permanently hide the current photo, sync now |
+| Einstellungen | An overview with sub pages: albums, rotation, overlay (info line), schedule, sidebar, calendars (style, weeks, photo edge, **language**, add or delete calendars), weather (place search), system |
 
 ---
 
@@ -245,7 +300,7 @@ All three processes communicate via `/tmp/frame-cmd` (atomic text file):
 
 ## Calendar sidebar
 
-A 25 % wide sidebar next to the photos with the big date and a timeline of the next 2-4 weeks. Calendars are public ICS/webcal feeds; the registry fetches and parses them, the frame only downloads a small JSON. Setup, supported calendar types and time zone: **[docs/calendar.md](docs/calendar.md)**.
+A sidebar of about a quarter of the screen next to the photos, with the big date and a timeline of the next 2-4 weeks. Calendars are public ICS/webcal feeds; the registry fetches and parses them, the frame only downloads a small JSON. Setup, supported calendar types and time zone: **[docs/calendar.md](docs/calendar.md)**.
 
 ### Upgrading an existing installation
 
@@ -308,6 +363,8 @@ FRAMELINK_CONFIG=config.yaml.example python -m framelink_frame.webui.main
 
 ## Known limitations
 
+- The web UI is German only. The display (calendar, weather, dates) speaks six languages, see `calendar.language`.
+- Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0, free for non-commercial use.
 - The iCloud Shared Album API is not officially documented and may change without notice.
 - pygame on KMS/DRM (without X11) needs validation on Pi Zero 2W — fallback: `fbi` with pre-rendered images.
 - GPS/location data is stripped by Apple when photos are added to Shared Albums and cannot be recovered.

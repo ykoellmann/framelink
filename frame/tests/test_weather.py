@@ -20,7 +20,7 @@ DAILY = {"daily": {"time": ["2026-11-21", "2026-11-22"], "weather_code": [63, 3]
 def test_fetch_days_maps_codes_and_rounds():
     respx.get(weather.FORECAST).respond(json=DAILY)
     d = weather.fetch_days(53.55, 10.0, "Europe/Berlin")
-    assert d[0] == {"date": "2026-11-21", "icon": "rain", "text": "Regen", "hi": 9, "lo": 2, "rain": 80, "wind": 18}
+    assert d[0] == {"date": "2026-11-21", "icon": "rain", "text": "rain", "hi": 9, "lo": 2, "rain": 80, "wind": 18}
     assert d[1]["rain"] is None and d[1]["icon"] == "cloud"
 
 

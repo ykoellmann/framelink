@@ -24,7 +24,7 @@ import sys
 import time
 from pathlib import Path
 
-from .. import ipc
+from .. import i18n, ipc
 from ..config import WEEKDAYS
 
 log = logging.getLogger(__name__)
@@ -172,6 +172,7 @@ class DisplayService:
         self._record_view = _db.record_view
 
         self.config = config
+        i18n.set_language(config.calendar.language)
         self.load_queue = load_queue
         self.load_metadata = load_metadata
         self.image_path = image_path
@@ -368,6 +369,7 @@ class DisplayService:
             # Send on/off again even if nothing changes for us: the TV may have been switched by hand
             self.screen_is_on = None
         self.config = new_cfg
+        i18n.set_language(new_cfg.calendar.language)
         # Update the module-level singleton so overlay.py, renderer etc. see the change
         _cfg_mod.config = new_cfg
         log.info("Config reloaded (interval=%.1fmin, overlay=%s, schedule=%s)",

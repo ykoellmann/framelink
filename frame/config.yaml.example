@@ -70,6 +70,7 @@ calendar:
   multi_line: true      # up to 2 lines per day instead of 1 line + "+n"
   countdown: false      # "in N T." for days with events beyond the weather forecast
   edge: softer          # photo edge toward free space: hard | soft | softer | mirror | card
+  language: de          # day / month names, dates, weather words, week label: de | en | fr | es | it | nl
 
 weather:                # forecast in the sidebar (Open-Meteo.com, free, no key); set the place in the web UI
   enabled: false

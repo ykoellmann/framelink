@@ -2,10 +2,7 @@
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-DOW = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-DOW_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
-MON_LONG = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+from .. import i18n
 
 # Registry-Typ -> (Kürzel wie im Mockup, Farbtoken); Urlaub bekommt die Farbe aus der Rotation
 KINDS = {"holiday": ("h", "hol"), "birthday": ("b", "bday"), "appointment": ("e", "evt"), "observance": ("o", "obs"),
@@ -95,7 +92,7 @@ def _weather(days: list) -> dict:
     out = {}
     for w in days or []:
         try:
-            out[date.fromisoformat(w["date"])] = Wx(w["icon"], w["text"], round(w["hi"]), round(w["lo"]),
+            out[date.fromisoformat(w["date"])] = Wx(w["icon"], i18n.word(w["text"]), round(w["hi"]), round(w["lo"]),
                                                     w.get("rain"), w.get("wind"))
         except (KeyError, ValueError, TypeError):
             continue

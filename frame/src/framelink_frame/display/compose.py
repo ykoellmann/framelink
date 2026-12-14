@@ -13,6 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
+from .. import i18n
 from ..sidebar import render_sidebar
 from . import renderer
 from ..sidebar.theme import THEMES
@@ -244,6 +245,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     """
     sw, sh = size
     u = sw / 100
+    i18n.set_language(cal.language)
     aspects = [_aspect(p) for p in paths]
     pane_w = pane_width(aspects, size, cal, info is not None)
     side_w = sw - pane_w

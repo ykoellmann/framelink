@@ -12,6 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .. import config as _cfg_mod
+from .. import i18n
 from ..sync.cache import load_metadata
 from ..sync.icloud import PhotoMeta
 from .geocoder import reverse_geocode
@@ -39,16 +40,10 @@ _CLOCK_MARGIN_RATIO = 0.045   # distance of the clock pill from the top and righ
 _CLOCK_FONT_RATIO = 0.038     # the clock pill is a bit larger than the info pill
 
 
-_MONTHS_DE = [
-    "", "Januar", "Februar", "März", "April", "Mai", "Juni",
-    "Juli", "August", "September", "Oktober", "November", "Dezember",
-]
-
-
 def _format_date(dt: datetime | None) -> str:
     if not dt:
         return ""
-    return f"{dt.day}. {_MONTHS_DE[dt.month]} {dt.year}"
+    return i18n.date_long(dt)
 
 
 def _get_location(photo: PhotoMeta) -> str:

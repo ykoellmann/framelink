@@ -25,7 +25,7 @@ def layout(dens="typical", weather=forecast(), show_time=True, size=SIZE):
 
 
 def test_wmo_codes_map_to_icon_and_text():
-    assert describe(0) == ("sun", "Sonnig") and describe(63) == ("rain", "Regen") and describe(95) == ("storm", "Gewitter")
+    assert describe(0) == ("sun", "sunny") and describe(63) == ("rain", "rain") and describe(95) == ("storm", "thunder")
     assert describe(71)[0] == "snow" and describe(45)[0] == "fog"
 
 

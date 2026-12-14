@@ -552,6 +552,17 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
             <option value="card">Karte</option>
           </select>
         </div>
+        <div class="field">
+          <label>Sprache</label>
+          <select id="calLang" data-cfg="language">
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="it">Italiano</option>
+            <option value="nl">Nederlands</option>
+          </select>
+        </div>
       </div>
     </div>
 
@@ -1044,6 +1055,7 @@ async function loadCalendar() {
   document.getElementById("calStyle").value     = c.style;
   document.getElementById("calWeeks").value     = c.horizon_weeks;
   document.getElementById("calEdge").value      = c.edge;
+  document.getElementById("calLang").value      = c.language;
   document.getElementById("calMulti").checked   = c.multi_line;
   document.getElementById("calCountdown").checked = c.countdown;
   syncSegs();

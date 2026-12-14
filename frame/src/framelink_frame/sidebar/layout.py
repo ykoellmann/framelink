@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from . import fonts
-from .data import DOW, DOW_LONG, MON, MON_LONG, CalData, iso_week
+from .. import i18n
+from .data import CalData, iso_week
 
 PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u: links/rechts, oben und unten
 GAP_STATUS = .7          # Abstand Datum -> Heute-Zeile in u
@@ -144,10 +145,10 @@ def _header(data: CalData, u: float, x0: float, y0: float, inner_w: float) -> He
     avail = inner_w - big_w - 1.2 * u
     dow_px, sub_px, t_px = 1.9 * u, 1.15 * u, 1.2 * u
     dow_lh, sub_lh, t_lh = 1.1 * dow_px, 1.3 * sub_px, 1.3 * t_px
-    dow = fonts.ellipsize(fonts.get("grotesk", 600, dow_px), DOW_LONG[data.today.weekday()], avail)[0]
+    dow = fonts.ellipsize(fonts.get("grotesk", 600, dow_px), i18n.dow_long(data.today.weekday()), avail)[0]
     d = data.today
     sub = fonts.ellipsize(fonts.get("inter", 400, sub_px),
-                          f"{MON_LONG[d.month - 1]} {d.year} · KW {iso_week(data.monday)}", avail)[0]
+                          f"{i18n.month_long(d.month)} {d.year} · {i18n.word("week")} {iso_week(data.monday)}", avail)[0]
 
     # heutige Einträge: Punkt + Titel, umbrechend, höchstens 3 Zeilen plus "+n"
     f = fonts.get("inter", 600, t_px)
@@ -237,7 +238,7 @@ def _wx_cell(data: CalData, d: date, rf: float, fs: float, last_wx: date | None)
     if wx is not None:
         return wx.icon, (f"{wx.hi}°/{wx.lo}°" if d == data.today else f"{wx.hi}°")
     if data.countdown and last_wx and d > last_wx and data.items(d):
-        return "", f"in {(d - data.today).days} T."
+        return "", i18n.word("in_days", n=(d - data.today).days)
     return "", ""
 
 
@@ -285,7 +286,7 @@ def _row(data: CalData, d: date, x: float, y: float, w: float, u: float, rh: flo
     strips = tuple(Strip(s.lane, s.color, d == s.a, d == s.b) for s in data.strips_on(d))
     return Row(d, x, y, w, h, now, past, d.weekday() == 6, data.is_holiday(d), wk,
                rows_mode == "zebra" and d.weekday() in (1, 3, 5), we, data.in_school_holiday(d),
-               DOW[d.weekday()], str(d.day), rf, fs, lh, wd_x, num_x, text_x, text_w,
+               i18n.dow(d.weekday()), str(d.day), rf, fs, lh, wd_x, num_x, text_x, text_w,
                top + lh / 2, top, tuple(lines), rest, more_w, strips, wx_icon, wx_text, wx_x, wx_text_x, wx_px if has_wx else 0.0)
 
 
@@ -305,7 +306,7 @@ def _block(data: CalData, week: date, u: float, x: float, y: float, w: float, rh
            multi_line: bool, lanes: int, rows_mode: str, wx_w: float = 0.0) -> Block:
     px = .88 * rf
     f = fonts.get("inter", 500, px)
-    kw = f"KW {iso_week(week)}"
+    kw = f"{i18n.word('week')} {iso_week(week)}"
     kw_w = f.getlength(kw)
     src = data.pills_in(week)
     pills, rng, rng_w, ph = [], "", 0.0, 0.0

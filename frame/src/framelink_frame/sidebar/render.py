@@ -8,6 +8,7 @@ from math import ceil
 
 from PIL import Image
 
+from .. import i18n
 from . import fonts
 from .data import build_data
 from .layout import build_layout, tab_cell
@@ -21,7 +22,7 @@ _MAX = 4
 
 def _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time, countdown):
     digest = hashlib.sha1(json.dumps([entries, weather], sort_keys=True, default=str).encode()).hexdigest()
-    key = (today, digest, style, horizon, bool(multi_line), tuple(size), rows, bool(show_time), bool(countdown))
+    key = (i18n._lang, today, digest, style, horizon, bool(multi_line), tuple(size), rows, bool(show_time), bool(countdown))
     hit = _CACHE.get(key)
     if hit is None:
         layout = build_layout(build_data(entries, today, (weather or {}).get("days")), tuple(size), horizon,
