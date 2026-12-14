@@ -148,7 +148,7 @@ def _header(data: CalData, u: float, x0: float, y0: float, inner_w: float) -> He
     dow = fonts.ellipsize(fonts.get("grotesk", 600, dow_px), i18n.dow_long(data.today.weekday()), avail)[0]
     d = data.today
     sub = fonts.ellipsize(fonts.get("inter", 400, sub_px),
-                          f"{i18n.month_long(d.month)} {d.year} · {i18n.word("week")} {iso_week(data.monday)}", avail)[0]
+                          f"{i18n.month_long(d.month)} {d.year} · {i18n.word('week')} {iso_week(data.monday)}", avail)[0]
 
     # heutige Einträge: Punkt + Titel, umbrechend, höchstens 3 Zeilen plus "+n"
     f = fonts.get("inter", 600, t_px)
