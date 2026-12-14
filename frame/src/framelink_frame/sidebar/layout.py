@@ -11,7 +11,7 @@ from .. import i18n
 from .data import CalData, iso_week
 
 PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u der Leiste (Breite / 25): links/rechts, oben und unten
-PAD_U = .67              # der eine Abstand der Kartenansicht in u des Bildschirms (Breite / 100): Fotorand, Leistenrand, Infozeile
+PAD_U = .84              # der eine Abstand der Kartenansicht in u des Bildschirms (Breite / 100): Fotorand, Leistenrand, Infozeile
 GAP_STATUS = .7          # Abstand Datum -> Heute-Zeile in u
 _FIT = False   # True während der Größensuche: Zeilenhöhen hängen nicht von Textbreiten ab, Kürzen (langsam auf dem Pi) entfällt
 MIN_SC = {4: .85, 3: .8, 2: .75}   # kleinste Schriftstufe, bevor auf einzeilig oder weniger Wochen ausgewichen wird
