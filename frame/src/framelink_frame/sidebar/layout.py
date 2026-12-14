@@ -10,7 +10,8 @@ from . import fonts
 from .. import i18n
 from .data import CalData, iso_week
 
-PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u: links/rechts, oben und unten
+PAD_X, PAD_Y = .9, .55   # Rand der Leiste in u der Leiste (Breite / 25): links/rechts, oben und unten
+PAD_U = .67              # der eine Abstand der Kartenansicht in u des Bildschirms (Breite / 100): Fotorand, Leistenrand, Infozeile
 GAP_STATUS = .7          # Abstand Datum -> Heute-Zeile in u
 _FIT = False   # True während der Größensuche: Zeilenhöhen hängen nicht von Textbreiten ab, Kürzen (langsam auf dem Pi) entfällt
 MIN_SC = {4: .85, 3: .8, 2: .75}   # kleinste Schriftstufe, bevor auf einzeilig oder weniger Wochen ausgewichen wird
@@ -347,10 +348,10 @@ def _block(data: CalData, week: date, u: float, x: float, y: float, w: float, rh
 
 
 def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, multi_line: bool,
-          rows_mode: str, spread: bool, show_time: bool = False) -> Layout:
+          rows_mode: str, spread: bool, show_time: bool = False, pad: float | None = None) -> Layout:
     w, h = size
     u = w / 25
-    pad_x, pad_y = PAD_X * u, PAD_Y * u
+    pad_x, pad_y = (PAD_X * u, PAD_Y * u) if pad is None else (float(pad), float(pad))   # pad in px: Rand rundum
     inner = w - 2 * pad_x
     rh, rf = P[max(weeks, 2)][0] * sc * u, P[max(weeks, 2)][1] * sc * u
     ml = multi_line and not one_line
@@ -374,18 +375,18 @@ def _make(data: CalData, size: tuple, weeks: int, sc: float, one_line: bool, mul
 
 
 def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool = True, rows_mode: str = "zebra",
-                 show_time: bool = False, countdown: bool = False) -> Layout:
+                 show_time: bool = False, countdown: bool = False, pad: float | None = None) -> Layout:
     """Wählt Wochenzahl und ein-/mehrzeilig so, dass nichts überläuft, und füllt die Höhe: die Schrift wächst
     stufenlos bis zur größten Größe, die für die gewählte Wochenzahl noch passt (Rest verteilt `spread`)."""
     horizon = max(2, min(4, int(horizon)))
     data.countdown = countdown
-    budget = size[1] - 2 * PAD_Y * (size[0] / 25)
+    budget = size[1] - 2 * (PAD_Y * (size[0] / 25) if pad is None else pad)
 
     def height(weeks, one_line, sc):
         global _FIT
         _FIT = True
         try:
-            return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time).height
+            return _make(data, size, weeks, sc, one_line, multi_line, rows_mode, False, show_time, pad).height
         finally:
             _FIT = False
 
@@ -401,8 +402,8 @@ def build_layout(data: CalData, size: tuple, horizon: int = 4, multi_line: bool 
                 for _ in range(7):   # Bisektion: größter Maßstab, der passt
                     m = (a + b) / 2
                     a, b = (m, b) if height(weeks, one_line, m) <= budget else (a, m)
-            return _make(data, size, weeks, a, one_line, multi_line, rows_mode, True, show_time)
+            return _make(data, size, weeks, a, one_line, multi_line, rows_mode, True, show_time, pad)
     for sc in SC[1]:  # Notanker: eine Woche, je Tag nur ein Eintrag
         if height(1, True, sc) <= budget:
             break
-    return _make(data, size, 1, sc, True, multi_line, rows_mode, True, show_time)
+    return _make(data, size, 1, sc, True, multi_line, rows_mode, True, show_time, pad)

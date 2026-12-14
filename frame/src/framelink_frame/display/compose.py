@@ -15,9 +15,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOp
 
 from .. import i18n
 from ..sidebar import render_sidebar
+from ..sidebar.layout import PAD_U
 from . import renderer
 from ..sidebar.theme import THEMES
-from .footer import FOOT_H_U, FREE_MIN_U, render_footer
+from .footer import CARD_FOOT_U, FOOT_H_U, FREE_MIN_U, render_footer
 
 PANE_FRACTION = 0.75
 PAIR_GAP = 0.005            # gap between the two photos of a pair, as a share of the group width
@@ -28,7 +29,6 @@ MIRROR_BRIGHTNESS = 0.75
 GLASS_BLUR_U = 1.8
 GLASS_SATURATION = 1.3
 EDGE_FEATHER_U = {"hard": 0.0, "soft": 6.0, "softer": 10.0, "mirror": 3.0, "card": 0.0}
-CARD_U = 1.0                # "card" edge: margin left, top and bottom of the photos (u); on the right the sidebar padding is the gap
 CARD_RADIUS_U = 1.0
 SIDE_GROW_U = 6.0           # "card" edge: the sidebar takes the width the photo leaves over, at most this much (u)
 FREE_TOLERANCE = 0.995      # a photo narrower/shorter than this share of the pane leaves free space
@@ -178,12 +178,13 @@ def glass_backdrop(bg_region: Image.Image, u: float) -> Image.Image:
 # Whole slot
 # ---------------------------------------------------------------------------
 
-def bands(aspects: list[float], pane_w: int, sh: int, u: float, free_min_u: float = FREE_MIN_U) -> tuple[int, int, int]:
+def bands(aspects: list[float], pane_w: int, sh: int, u: float, free_min_u: float = FREE_MIN_U,
+          foot_u: float = FOOT_H_U) -> tuple[int, int, int]:
     """(photo height, free band, info band) in px for a slot with an info line.
 
     The free band (on the side away from the info line) starts at a thin margin and the info band at its minimum
     height. Space the photo format leaves over goes to the free band first, until both are equally high, then to both."""
-    m, f = round(free_min_u * u), round(FOOT_H_U * u)
+    m, f = round(free_min_u * u), round(foot_u * u)
     gh = group_box(plan_layout(aspects, pane_w, sh - m - f))[3]
     slack = sh - m - f - gh
     if slack <= f - m:
@@ -200,14 +201,19 @@ def pane_width(aspects: list[float], size: tuple[int, int], cal, has_info: bool)
     pane_w = round(sw * PANE_FRACTION)
     if cal.edge != "card":
         return pane_w
-    mg = round(CARD_U * u)
+    mg = sidebar_pad(size, cal)
     if has_info:
-        _, free_h, foot_h = bands(aspects, pane_w - mg, sh, u, CARD_U)
+        _, free_h, foot_h = bands(aspects, pane_w - mg, sh, u, PAD_U, CARD_FOOT_U)
         avail_h = sh - free_h - foot_h
     else:
         avail_h = sh - 2 * mg
     gw = group_box(plan_layout(aspects, pane_w - mg, avail_h))[2]
     return pane_w - min(pane_w - mg - gw, round(SIDE_GROW_U * u))
+
+
+def sidebar_pad(size: tuple[int, int], cal) -> int | None:
+    """Spacing (px) around the sidebar content in the card layout; None = the sidebar's own default."""
+    return round(PAD_U * size[0] / 100) if cal.edge == "card" else None
 
 
 def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
@@ -259,9 +265,10 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     side_w = sw - pane_w
 
     card = cal.edge == "card"
-    mg = round(CARD_U * u) if card else 0               # card: margin left, top and bottom; the right side meets the sidebar padding
+    mg = sidebar_pad(size, cal) or 0                    # card: the one spacing, on the left, top and bottom; on the right the sidebar has it
     if info is not None:
-        _, free_h, foot_h = bands(aspects, pane_w - mg, sh, u, CARD_U if card else FREE_MIN_U)
+        _, free_h, foot_h = (bands(aspects, pane_w - mg, sh, u, PAD_U, CARD_FOOT_U) if card
+                             else bands(aspects, pane_w - mg, sh, u))
         top = foot_h if info_top else free_h              # where the photos start
         planned = plan_layout(aspects, pane_w - mg, sh - free_h - foot_h)
         rects = [(x + mg, top, w, h) for x, _, w, h in planned]
@@ -305,7 +312,8 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     if glass:
         full.paste(glass_full.crop((pane_w, 0, sw, sh)), (pane_w, 0))
     side = render_sidebar(entries, today, (side_w, sh), style=cal.style, horizon=cal.horizon_weeks,
-                          multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown)
+                          multi_line=cal.multi_line, weather=weather, show_time=show_time, countdown=cal.countdown,
+                          pad=sidebar_pad(size, cal))
     if glass:   # one continuous surface: no edge line between the sidebar and the photo area
         side = side.copy()
         side.paste(Image.new("RGBA", (1, sh), THEMES["glass"].panel), (0, 0))
@@ -314,6 +322,7 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         _card_shadow(full, rects, round(CARD_RADIUS_U * u), u)
         full.paste(group, (gx, gy), group)
     if info is not None:
-        foot = render_footer(pane_w + mg, foot_h, u, cal.style, *info)   # card: the right text edge sits 1 u inside the photo edge, like the left one
-        full.paste(foot, (0, 0 if info_top else area_h), foot)
+        # card: the text spans exactly the photo edges; otherwise it keeps its own margin from the pane edges
+        foot = render_footer(pane_w - mg, foot_h, u, cal.style, *info, margin_u=0) if card else render_footer(pane_w, foot_h, u, cal.style, *info)
+        full.paste(foot, (mg, 0 if info_top else area_h), foot)
     return full

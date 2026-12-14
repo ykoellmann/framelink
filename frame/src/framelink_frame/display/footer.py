@@ -8,12 +8,15 @@ from PIL import Image
 
 from ..sidebar import fonts
 from ..sidebar.paint import _tx
+from ..sidebar.layout import PAD_U
 from ..sidebar.theme import THEMES
 
 FOOT_H_U = 4.0      # height in u (screen width / 100): the text just fits, with a little air
 FREE_MIN_U = 0.0    # thinnest free band on the side away from the info line: none, the photo may touch the edge
 TEXT_U = 1.6        # font size in u
-MARGIN_U = 2.0      # distance of the text from the left and right edge in u
+MARGIN_U = 2.0      # distance of the text from the left and right edge in u (not the card layout, see below)
+INK_U = 1.5         # height of the text as the eye sees it, cap top to descender bottom, in u
+CARD_FOOT_U = 2 * PAD_U + INK_U   # card layout: PAD_U above and below the text, nothing else
 SEP = "  ·  "
 
 
@@ -33,13 +36,14 @@ def _fit(parts: list[str], px: float, max_w: float):
     return head, tail, hw + tw
 
 
-def render_footer(w: int, h: int, u: float, style: str, left: list[str], right: list[str]) -> Image.Image:
+def render_footer(w: int, h: int, u: float, style: str, left: list[str], right: list[str],
+                  margin_u: float = MARGIN_U) -> Image.Image:
     """Transparent RGBA strip w x h with just the text: the panel look comes from the surface below it, which
     is the same for the info line, the free areas around the photo and the sidebar. `left` / `right` are the
     parts of each side (first one bold, the rest dimmed)."""
     t = THEMES[style]
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    px, m, cy = TEXT_U * u, MARGIN_U * u, h / 2
+    px, m, cy = TEXT_U * u, margin_u * u, h / 2 - 0.1 * u   # 0.1 u up: the descenders make the ink sit low in the line
     avail = w - 2 * m - 2 * u
     wl, wr = _fit(left, px, 1e9)[2], _fit(right, px, 1e9)[2]
     # A short side leaves its room to the long one; only when both are long do they share half each

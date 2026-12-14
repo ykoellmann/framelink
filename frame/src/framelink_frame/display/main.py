@@ -331,12 +331,14 @@ class DisplayService:
         `pane_w` is the width of the photo area next to the sidebar (None = the photo has the whole screen)."""
         if pane_w is None or not self.config.calendar.enabled:
             return False
+        from . import compose
         from ..sidebar.render import time_tile
         from ..sync.calendar_sync import today_in
         cal = self.config.calendar
         text = self.overlay.clock_text(cal.timezone)
         got = time_tile(text, self.cal_entries, today_in(cal.timezone), (self.screen_w - pane_w, self.screen_h),
-                        style=cal.style, horizon=cal.horizon_weeks, multi_line=cal.multi_line, weather=self.cal_weather, countdown=cal.countdown)
+                        style=cal.style, horizon=cal.horizon_weeks, multi_line=cal.multi_line, weather=self.cal_weather, countdown=cal.countdown,
+                        pad=compose.sidebar_pad((self.screen_w, self.screen_h), cal))
         if got is None:
             return False
         tile, (x, y) = got

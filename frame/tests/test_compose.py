@@ -253,3 +253,19 @@ def test_sidebar_cache_follows_the_language():
         assert de.tobytes() != render_sidebar(FIXTURE["entries"], TODAY, (480, 1080)).tobytes()
     finally:
         i18n.set_language("de")
+
+
+def test_card_layout_uses_one_spacing_everywhere():
+    from framelink_frame.display import footer
+    from framelink_frame.sidebar import render as sb
+    from framelink_frame.sidebar.layout import PAD_U
+    size, u = (1920, 1080), 19.2
+    cal = CalendarConfig(enabled=True, edge="card")
+    pad = compose.sidebar_pad(size, cal)
+    assert pad == round(PAD_U * u)
+    pw = compose.pane_width([4 / 3], size, cal, True)
+    layout = sb._get(FIXTURE["entries"], TODAY, (size[0] - pw, size[1]), "dark", 4, True, "zebra", None, False, False, pad)[1]
+    assert layout.pad_x == layout.pad_y == pad                                      # sidebar: left, right, top, bottom
+    gh, free, foot = compose.bands([4 / 3], pw - pad, size[1], u, PAD_U, footer.CARD_FOOT_U)
+    assert free == pad and foot == round(footer.CARD_FOOT_U * u)                    # photo: top; info line: PAD above and below the text
+    assert compose.sidebar_pad(size, CalendarConfig(enabled=True, edge="hard")) is None
