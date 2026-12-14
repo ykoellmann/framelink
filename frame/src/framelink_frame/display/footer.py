@@ -1,4 +1,4 @@
-"""Info line under the photos (calendar layout): album and person on the left, date and place on the right.
+"""Info line under the photos (calendar layout): place and date on the left, person (and album) on the right.
 
 Drawn with Pillow in the calendar's style (dark / glass / light), so it reads as one piece with the sidebar.
 """

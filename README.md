@@ -203,7 +203,7 @@ calendar:                # sidebar with a date header and a 2-4 week timeline, s
   style: dark            # dark | glass | light
   horizon_weeks: 4       # 2-4; fewer weeks are shown automatically if they do not fit
   multi_line: true       # up to 2 lines per day instead of 1 line + "+n"
-  edge: softer           # photo edge toward free space: hard | soft | softer | mirror
+  edge: softer           # photo edge toward free space: hard | soft | softer | mirror | card
 ```
 
 The calendar is off by default; existing frames look exactly as before until it is enabled.

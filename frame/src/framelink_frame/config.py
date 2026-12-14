@@ -124,7 +124,7 @@ class CalendarConfig(BaseModel):
     horizon_weeks: int = Field(4, ge=2, le=4)   # at most this many weeks; fewer if they do not fit
     multi_line: bool = True
     countdown: bool = False   # "in N T." at the row end for days with events beyond the weather forecast
-    edge: Literal["hard", "soft", "softer", "mirror"] = "softer"
+    edge: Literal["hard", "soft", "softer", "mirror", "card"] = "softer"
 
 
 class WeatherConfig(BaseModel):

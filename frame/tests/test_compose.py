@@ -165,9 +165,9 @@ def test_slot_info_follows_the_overlay_fields(monkeypatch):
     from types import SimpleNamespace
     from framelink_frame.display import overlay
     photo = SimpleNamespace(album_name="Italien", owner_first="Lena", owner_last="K", captured_at=datetime(2024, 7, 14), lat=None, lon=None)
-    cfg = SimpleNamespace(overlay=SimpleNamespace(enabled=True, fields=SimpleNamespace(album_name=True, owner=False, date=True, location=True)))
+    cfg = SimpleNamespace(overlay=SimpleNamespace(enabled=True, fields=SimpleNamespace(album_name=True, owner=True, date=True, location=True)))
     monkeypatch.setattr(overlay._cfg_mod, "config", cfg)
-    assert overlay.slot_info("g", {"g": photo}) == (["Italien"], ["14. Juli 2024"])
+    assert overlay.slot_info("g", {"g": photo}) == (["14. Juli 2024"], ["Lena", "Italien"])   # no place known: only the date on the left
     assert overlay.slot_info("zzz", {"g": photo}) == ([], [])
     cfg.overlay.enabled = False
     assert overlay.slot_info("g", {"g": photo}) is None
@@ -211,3 +211,17 @@ def test_photo_starts_right_below_the_thin_free_band_and_on_top_it_mirrors(photo
         ys = [y for y in range(size[1]) if sum(abs(a - b) for a, b in zip(img.getpixel((size[0] * 3 // 8, y)), (80, 180, 90))) < 24]
         # Hochformat füllt die Höhe: das Foto beginnt nach dem dünnen Rand, die Infozeile liegt auf der anderen Seite
         assert abs(ys[0] - (f if top else m)) <= 1 and abs((size[1] - 1 - ys[-1]) - (m if top else f)) <= 1
+
+
+def test_card_edge_sidebar_takes_leftover_width_up_to_the_cap():
+    size = (1920, 1080)
+    card = CalendarConfig(enabled=True, edge="card")
+    plain = round(size[0] * compose.PANE_FRACTION)
+    u = size[0] / 100
+    # 4:3 single photo: the info band makes it narrower than the pane, the sidebar grows into that width, capped
+    w = compose.pane_width([4 / 3], size, card, True)
+    assert plain - round(compose.SIDE_GROW_U * u) <= w < plain
+    # a portrait pair already fills the width: nothing to give away
+    assert compose.pane_width([3 / 4, 3 / 4], size, card, True) >= plain - 2
+    # other edges keep the fixed 75 %
+    assert compose.pane_width([4 / 3], size, CalendarConfig(enabled=True, edge="hard"), True) == plain

@@ -26,7 +26,10 @@ MIRROR_BLUR_U = 2.0
 MIRROR_BRIGHTNESS = 0.75
 GLASS_BLUR_U = 1.8
 GLASS_SATURATION = 1.3
-EDGE_FEATHER_U = {"hard": 0.0, "soft": 6.0, "softer": 10.0, "mirror": 3.0}
+EDGE_FEATHER_U = {"hard": 0.0, "soft": 6.0, "softer": 10.0, "mirror": 3.0, "card": 0.0}
+CARD_U = 1.0                # "card" edge: margin around the photos, same rhythm as the sidebar padding (u)
+CARD_RADIUS_U = 1.0
+SIDE_GROW_U = 6.0           # "card" edge: the sidebar takes the width the photo leaves over, at most this much (u)
 FREE_TOLERANCE = 0.995      # a photo narrower/shorter than this share of the pane leaves free space
 _DIV = 8                    # blur resolution divisor
 
@@ -174,12 +177,12 @@ def glass_backdrop(bg_region: Image.Image, u: float) -> Image.Image:
 # Whole slot
 # ---------------------------------------------------------------------------
 
-def bands(aspects: list[float], pane_w: int, sh: int, u: float) -> tuple[int, int, int]:
+def bands(aspects: list[float], pane_w: int, sh: int, u: float, free_min_u: float = FREE_MIN_U) -> tuple[int, int, int]:
     """(photo height, free band, info band) in px for a slot with an info line.
 
     The free band (on the side away from the info line) starts at a thin margin and the info band at its minimum
     height. Space the photo format leaves over goes to the free band first, until both are equally high, then to both."""
-    m, f = round(FREE_MIN_U * u), round(FOOT_H_U * u)
+    m, f = round(free_min_u * u), round(FOOT_H_U * u)
     gh = group_box(plan_layout(aspects, pane_w, sh - m - f))[3]
     slack = sh - m - f - gh
     if slack <= f - m:
@@ -188,8 +191,41 @@ def bands(aspects: list[float], pane_w: int, sh: int, u: float) -> tuple[int, in
     return gh, f + rest // 2, f + rest - rest // 2
 
 
+def pane_width(aspects: list[float], size: tuple[int, int], cal, has_info: bool) -> int:
+    """Width of the photo area. Normally 75 % of the screen; with the "card" edge the sidebar grows into the width the
+    photos leave over (up to SIDE_GROW_U), so there is no odd gap between photo and calendar."""
+    sw, sh = size
+    u = sw / 100
+    pane_w = round(sw * PANE_FRACTION)
+    if cal.edge != "card":
+        return pane_w
+    mg = round(CARD_U * u)
+    if has_info:
+        _, free_h, foot_h = bands(aspects, pane_w - 2 * mg, sh, u, CARD_U)
+        avail_h = sh - free_h - foot_h
+    else:
+        avail_h = sh - 2 * mg
+    gw = group_box(plan_layout(aspects, pane_w - 2 * mg, avail_h))[2]
+    return pane_w - min(pane_w - 2 * mg - gw, round(SIDE_GROW_U * u))
+
+
 def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
     return bands(aspects, pane_w, sh, u)[2]
+
+
+def _card_look(canvas: Image.Image, group: Image.Image, rects, origin, radius: int, u: float) -> None:
+    """Soft shadow under every photo of the group and rounded corners (alpha of `group`)."""
+    gx, gy = origin
+    k = 4                                                   # supersampling for smooth corners
+    shadow = Image.new("L", canvas.size, 0)
+    alpha = Image.new("L", (group.width * k, group.height * k), 0)
+    from PIL import ImageDraw
+    for x, y, w, h in rects:
+        ImageDraw.Draw(alpha).rounded_rectangle(((x - gx) * k, (y - gy) * k, (x - gx + w) * k - 1, (y - gy + h) * k - 1), radius * k, fill=255)
+        ImageDraw.Draw(shadow).rounded_rectangle((x, y + round(0.3 * u), x + w - 1, y + h - 1 + round(0.3 * u)), radius, fill=90)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(0.8 * u))
+    canvas.alpha_composite(Image.merge("RGBA", (Image.new("L", canvas.size, 0),) * 3 + (shadow,)))
+    group.putalpha(ImageChops.multiply(group.getchannel("A"), alpha.resize(group.size, Image.LANCZOS)))
 
 
 def _aspect(path: Path) -> float:
@@ -208,17 +244,20 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     """
     sw, sh = size
     u = sw / 100
-    pane_w = round(sw * PANE_FRACTION)
+    aspects = [_aspect(p) for p in paths]
+    pane_w = pane_width(aspects, size, cal, info is not None)
     side_w = sw - pane_w
 
-    aspects = [_aspect(p) for p in paths]
+    card = cal.edge == "card"
+    mg = round(CARD_U * u) if card else 0               # card: margin on every side of the photos
     if info is not None:
-        _, free_h, foot_h = bands(aspects, pane_w, sh, u)
+        _, free_h, foot_h = bands(aspects, pane_w - 2 * mg, sh, u, CARD_U if card else FREE_MIN_U)
         top = foot_h if info_top else free_h              # where the photos start
-        planned = plan_layout(aspects, pane_w, sh - free_h - foot_h)
-        rects = [(x, top, w, h) for x, _, w, h in planned]
+        planned = plan_layout(aspects, pane_w - 2 * mg, sh - free_h - foot_h)
+        rects = [(x + mg, top, w, h) for x, _, w, h in planned]
     else:
-        foot_h, rects = 0, plan_layout(aspects, pane_w, sh)
+        foot_h = 0
+        rects = [(x + mg, y + mg, w, h) for x, y, w, h in plan_layout(aspects, pane_w - 2 * mg, sh - 2 * mg)]
     area_h = sh - foot_h                                  # where a bottom info line starts
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
@@ -239,6 +278,8 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     group = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
     for photo, r in zip(photos, rects):
         group.paste(photo, (r[0] - gx, r[1] - gy))
+    if card:
+        _card_look(canvas, group, rects, (gx, gy), round(CARD_RADIUS_U * u), u)
     fe = round(EDGE_FEATHER_U[cal.edge] * u)
     if cal.edge == "mirror" and any(free):
         canvas.alpha_composite(mirror_layer(group, (gx, gy), (pane_w, sh), free, u, fe))

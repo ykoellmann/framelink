@@ -189,6 +189,7 @@ class DisplayService:
         self.screen_is_on = None       # unknown: switch the TV to whatever the schedule says
         self.current_surface = None    # what is on screen (base + clock pill)
         self.base_surface = None       # the rendered slot without the clock, redrawn once a minute
+        self.base_pane = None          # width of its photo area next to the calendar (None = whole screen)
         self.clock_shown = None        # the HH:MM currently drawn
         self.cal_stamp = None          # (calendar.json mtime, date) the sidebar was last drawn for
         self.cal_entries: list = []
@@ -284,7 +285,8 @@ class DisplayService:
                                               self.cal_weather, self.config.overlay.clock, info,
                                               self.config.overlay.position == "top")
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
-                return surf, guids[0]
+                pane_w = compose.pane_width([compose._aspect(p) for p in paths], (w, h), cal, info is not None)
+                return surf, guids[0], pane_w
 
             if slot["type"] == "single":
                 guid = slot["guid"]
@@ -295,7 +297,7 @@ class DisplayService:
                 pil_img = self.renderer.render_single(path, w, h, fill)
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
                 self.overlay.draw_overlay(surf, guid, w, h, self.metadata)
-                return surf, guid
+                return surf, guid, None
 
             elif slot["type"] == "pair":
                 guids = slot["guids"]
@@ -307,32 +309,25 @@ class DisplayService:
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
                 # Overlay uses the first photo's metadata
                 self.overlay.draw_overlay(surf, guids[0], w, h, self.metadata)
-                return surf, guids[0]
+                return surf, guids[0], None
 
         except Exception:
             log.exception("Error rendering slot %s", slot)
             return None
 
-    def _photo_width(self) -> int | None:
-        """Width of the photo pane next to the calendar sidebar; None = the photo has the whole screen."""
-        if not self.config.calendar.enabled:
-            return None
-        from . import compose
-        return round(self.screen_w * compose.PANE_FRACTION)
-
-    def _with_clock(self, base):
+    def _with_clock(self, base, pane_w: int | None):
         """The slot with the clock pill drawn on a copy (the base stays clean for the next minute); the base itself if the clock is off."""
         self.clock_shown = None
         if not self.config.overlay.clock:
             return base
         surf = base.copy()
-        if not self._draw_time_in_sidebar(surf):
-            self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, self._photo_width())
+        if not self._draw_time_in_sidebar(surf, pane_w):
+            self.clock_shown = self.overlay.draw_clock(surf, self.screen_w, self.screen_h, pane_w)
         return surf
 
-    def _draw_time_in_sidebar(self, surf) -> bool:
-        """Put the time into the reserved spot of the sidebar's today line (weather on); False = there is none, use the pill."""
-        pane_w = self._photo_width()
+    def _draw_time_in_sidebar(self, surf, pane_w: int | None) -> bool:
+        """Put the time into the reserved spot of the sidebar's today line (weather on); False = there is none, use the pill.
+        `pane_w` is the width of the photo area next to the sidebar (None = the photo has the whole screen)."""
         if pane_w is None or not self.config.calendar.enabled:
             return False
         from ..sidebar.render import time_tile
@@ -495,8 +490,8 @@ class DisplayService:
                     if slot:
                         rendered = self.render_slot(slot)
                         if rendered:
-                            self.base_surface, _ = rendered
-                            self.current_surface = self._with_clock(self.base_surface)
+                            self.base_surface, _, self.base_pane = rendered
+                            self.current_surface = self._with_clock(self.base_surface, self.base_pane)
                             self.transition.cut(self.screen, self.current_surface)
 
             # IPC poll
@@ -581,27 +576,29 @@ class DisplayService:
                     except OSError:
                         pass
 
-                base_surface, _ = rendered
-                new_surface = self._with_clock(base_surface)
+                base_surface, _, base_pane = rendered
+                new_surface = self._with_clock(base_surface, base_pane)
 
                 # Transition
                 if self.current_surface is not None:
                     style = self.config.transition.style
                     dur = self.config.transition.duration_ms
                     if style == "fade":
-                        self.transition.fade(self.screen, self.current_surface, new_surface, dur, self._photo_width())
+                        # only the photo area both slots share is blended; the sidebar switches at once
+                        panes = [p for p in (base_pane, self.base_pane) if p]
+                        self.transition.fade(self.screen, self.current_surface, new_surface, dur, min(panes) if panes else None)
                     else:
                         self.transition.cut(self.screen, new_surface)
                 else:
                     self.transition.cut(self.screen, new_surface)
 
                 self.current_surface = new_surface
-                self.base_surface = base_surface
+                self.base_surface, self.base_pane = base_surface, base_pane
 
             # Clock: redraw once a minute from the clean base, without re-rendering photo or sidebar
             if (self.config.overlay.clock and self.base_surface is not None
                     and self.overlay.clock_text(self.config.calendar.timezone) != self.clock_shown):
-                self.current_surface = self._with_clock(self.base_surface)
+                self.current_surface = self._with_clock(self.base_surface, self.base_pane)
                 self.transition.cut(self.screen, self.current_surface)
 
             time.sleep(0.1)
