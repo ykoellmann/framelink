@@ -28,7 +28,7 @@ MIRROR_BRIGHTNESS = 0.75
 GLASS_BLUR_U = 1.8
 GLASS_SATURATION = 1.3
 EDGE_FEATHER_U = {"hard": 0.0, "soft": 6.0, "softer": 10.0, "mirror": 3.0, "card": 0.0}
-CARD_U = 1.0                # "card" edge: margin around the photos, same rhythm as the sidebar padding (u)
+CARD_U = 1.0                # "card" edge: margin left, top and bottom of the photos (u); on the right the sidebar padding is the gap
 CARD_RADIUS_U = 1.0
 SIDE_GROW_U = 6.0           # "card" edge: the sidebar takes the width the photo leaves over, at most this much (u)
 FREE_TOLERANCE = 0.995      # a photo narrower/shorter than this share of the pane leaves free space
@@ -202,12 +202,12 @@ def pane_width(aspects: list[float], size: tuple[int, int], cal, has_info: bool)
         return pane_w
     mg = round(CARD_U * u)
     if has_info:
-        _, free_h, foot_h = bands(aspects, pane_w - 2 * mg, sh, u, CARD_U)
+        _, free_h, foot_h = bands(aspects, pane_w - mg, sh, u, CARD_U)
         avail_h = sh - free_h - foot_h
     else:
         avail_h = sh - 2 * mg
-    gw = group_box(plan_layout(aspects, pane_w - 2 * mg, avail_h))[2]
-    return pane_w - min(pane_w - 2 * mg - gw, round(SIDE_GROW_U * u))
+    gw = group_box(plan_layout(aspects, pane_w - mg, avail_h))[2]
+    return pane_w - min(pane_w - mg - gw, round(SIDE_GROW_U * u))
 
 
 def foot_height(aspects: list[float], pane_w: int, sh: int, u: float) -> int:
@@ -251,15 +251,15 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
     side_w = sw - pane_w
 
     card = cal.edge == "card"
-    mg = round(CARD_U * u) if card else 0               # card: margin on every side of the photos
+    mg = round(CARD_U * u) if card else 0               # card: margin left, top and bottom; the right side meets the sidebar padding
     if info is not None:
-        _, free_h, foot_h = bands(aspects, pane_w - 2 * mg, sh, u, CARD_U if card else FREE_MIN_U)
+        _, free_h, foot_h = bands(aspects, pane_w - mg, sh, u, CARD_U if card else FREE_MIN_U)
         top = foot_h if info_top else free_h              # where the photos start
-        planned = plan_layout(aspects, pane_w - 2 * mg, sh - free_h - foot_h)
+        planned = plan_layout(aspects, pane_w - mg, sh - free_h - foot_h)
         rects = [(x + mg, top, w, h) for x, _, w, h in planned]
     else:
         foot_h = 0
-        rects = [(x + mg, y + mg, w, h) for x, y, w, h in plan_layout(aspects, pane_w - 2 * mg, sh - 2 * mg)]
+        rects = [(x + mg, y + mg, w, h) for x, y, w, h in plan_layout(aspects, pane_w - mg, sh - 2 * mg)]
     area_h = sh - foot_h                                  # where a bottom info line starts
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
@@ -302,6 +302,6 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         side.paste(Image.new("RGBA", (1, sh), THEMES["glass"].panel), (0, 0))
     full.paste(side, (pane_w, 0), side)
     if info is not None:
-        foot = render_footer(pane_w, foot_h, u, cal.style, *info)
+        foot = render_footer(pane_w + mg, foot_h, u, cal.style, *info)   # card: the right text edge sits 1 u inside the photo edge, like the left one
         full.paste(foot, (0, 0 if info_top else area_h), foot)
     return full
