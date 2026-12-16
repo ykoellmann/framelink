@@ -107,7 +107,6 @@ def test_show_black_exists_and_blanks_the_screen():
     from framelink_frame.display.main import DisplayService
     calls = []
     svc = DisplayService.__new__(DisplayService)
-    svc.screen = type("S", (), {"fill": lambda self, c: calls.append(("fill", c))})()
-    svc.pg = type("P", (), {"display": type("D", (), {"flip": staticmethod(lambda: calls.append("flip"))})})()
+    svc.screen = type("S", (), {"black": lambda self: calls.append("black")})()
     svc.show_black()
-    assert calls == [("fill", (0, 0, 0)), "flip"]
+    assert calls == ["black"]

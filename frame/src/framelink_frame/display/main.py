@@ -165,7 +165,8 @@ class DisplayService:
         from ..config import config
         from ..sync.cache import load_queue, load_metadata, image_path
         from ..sync.icloud import PhotoMeta
-        from . import renderer, overlay, transition
+        from . import background, effects, renderer, overlay, transition
+        from .screen import Screen
 
         from ..sync import db as _db
         _db.init_db()
@@ -179,6 +180,11 @@ class DisplayService:
         self.renderer = renderer
         self.overlay = overlay
         self.transition = transition
+        self.background = background
+        self.effects = effects
+        self.effect_name: str | None = None
+        self.scene = None            # (photos, rects, corner radius) on screen, for the effect
+        self.next_scene = None       # … of the slot rendered last
         self.pg = pygame
 
         # State
@@ -192,34 +198,27 @@ class DisplayService:
         self.base_surface = None       # the rendered slot without the clock, redrawn once a minute
         self.base_pane = None          # width of its photo area next to the calendar (None = whole screen)
         self.clock_shown = None        # the HH:MM currently drawn
+        self.clock_rect = None         # where it is, if in the sidebar
+        self.clock_spot = None         # … and the layout position behind it
         self.cal_stamp = None          # (calendar.json mtime, date) the sidebar was last drawn for
         self.cal_entries: list = []
         self.cal_weather: dict | None = None
 
         # Screen
-        pygame.init()
+        # Not pygame.init(): it also opens audio, whose underruns flood the log and cost CPU while animating
         pygame.display.init()
+        pygame.font.init()
         # Hide mouse cursor on framebuffer
         try:
             pygame.mouse.set_visible(False)
         except Exception:
             pass
 
+        # Dev/test mode: resizable window at 1280×720, otherwise the native resolution of the display
         self._windowed = bool(os.environ.get("FRAMELINK_WINDOWED"))
-        if self._windowed:
-            # Dev/test mode: resizable window at 1280×720
-            self.screen_w, self.screen_h = 1280, 720
-            self.screen = pygame.display.set_mode(
-                (self.screen_w, self.screen_h), pygame.RESIZABLE
-            )
-        else:
-            # (0,0) lets pygame pick the native resolution for the current display
-            flags = pygame.FULLSCREEN | pygame.NOFRAME
-            self.screen = pygame.display.set_mode((0, 0), flags)
-            self.screen_w = self.screen.get_width()
-            self.screen_h = self.screen.get_height()
+        self.screen = Screen(self._windowed)
+        self.screen_w, self.screen_h = self.screen.size
         log.info("Screen: %dx%d", self.screen_w, self.screen_h)
-        pygame.display.set_caption("Framelink")
 
         # Register signal handler for clean shutdown
         signal.signal(signal.SIGTERM, self._on_sigterm)
@@ -269,6 +268,8 @@ class DisplayService:
         """
         fill = self.config.layout.fill_mode
         w, h = self.screen_w, self.screen_h
+        key = tuple([slot["guid"]] if slot["type"] == "single" else slot["guids"])
+        self.next_scene = (key, [], 0)   # full screen photos have no free edge to lie on
 
         try:
             if self.config.calendar.enabled:
@@ -284,8 +285,10 @@ class DisplayService:
                 info = self.overlay.slot_info(guids[0], self.metadata)
                 pil_img = compose.compose_slot(paths, (w, h), cal, self.cal_entries, today_in(cal.timezone),
                                               self.cal_weather, self.config.overlay.clock, info,
-                                              self.config.overlay.position == "top")
+                                              self.config.overlay.position == "top", self._note(cal))
                 surf = self.renderer.pil_to_pygame_surface(pil_img)
+                self.next_scene = (key, *compose.photo_rects(paths, (w, h), cal, info is not None,
+                                                             self.config.overlay.position == "top"))
                 pane_w = compose.pane_width([compose._aspect(p) for p in paths], (w, h), cal, info is not None)
                 return surf, guids[0], pane_w
 
@@ -316,9 +319,106 @@ class DisplayService:
             log.exception("Error rendering slot %s", slot)
             return None
 
+    # ------------------------------------------------------------------
+    # Effects
+    # ------------------------------------------------------------------
+
+    def _sync_effect(self) -> None:
+        """Start or stop the effect according to config and date."""
+        from ..sync.calendar_sync import today_in
+        name = self.effects.active(self.config.effects, today_in(self.config.calendar.timezone))[0]
+        if name == self.effect_name:
+            return
+        log.info("Effect: %s", name or "none")
+        self.effect_name = name
+        self.screen.effect = self.effects.EFFECTS[name](self.screen) if name else None
+        if self.screen.effect and self.scene:
+            self.screen.effect.set_scene(*self.scene)
+        if not name:
+            self.screen.refresh()   # the last frame still has the effect on it
+
+    def _note(self, cal) -> str | None:
+        """"30 years married" on a wedding day, for the info line."""
+        from ..sync.calendar_sync import today_in
+        years = self.effects.active(self.config.effects, today_in(cal.timezone))[1]
+        if years is None:
+            return None
+        return i18n.word("married_one" if years == 1 else "married", n=years)
+
+    def _show_scene(self) -> None:
+        self.scene = self.next_scene
+        if self.screen.effect and self.scene:
+            self.screen.effect.set_scene(*self.scene)
+
+    def _idle(self, seconds: float) -> None:
+        """Wait; with an effect, keep it moving."""
+        if not self.screen.effect or self.screen.base is None:
+            time.sleep(seconds)
+            return
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.screen.refresh()
+
+    def _prepare(self, slot: dict) -> tuple | None:
+        """Everything slow about showing a slot: (base, with clock, pane width, scene, clock text, rect and spot)."""
+        rendered = self.render_slot(slot)
+        if rendered is None:
+            return None
+        base, _, pane_w = rendered
+        try:
+            for guid in ([slot["guid"]] if slot["type"] == "single" else slot["guids"]):
+                self._record_view(guid)
+        except Exception:
+            log.debug("Could not record view for slot %s", slot)
+        shown = self._with_clock(base, pane_w)
+        return base, shown, pane_w, self.next_scene, self.clock_shown, self.clock_rect, self.clock_spot
+
+    def _prepared(self, slot: dict) -> tuple | None:
+        """_prepare; while an effect is moving, in a separate process so that it does not stall."""
+        if not self.screen.effect or self.screen.base is None:
+            return self._prepare(slot)
+        image = self.pg.image
+
+        def pack(surface):
+            return bytearray(image.tobytes(surface, "RGB")), surface.get_size()
+
+        def unpack(packed):
+            return image.frombuffer(packed[0], packed[1], "RGB")
+
+        def work():
+            got = self._prepare(slot)
+            if got is None:
+                return None
+            base, shown, *rest = got
+            return pack(base), None if shown is base else pack(shown), rest
+
+        def frame():
+            self.pg.event.pump()
+            self.screen.refresh()
+
+        got = self.background.run(work, frame)
+        if got is None:
+            return None
+        base = unpack(got[0])
+        return (base, base if got[1] is None else unpack(got[1]), *got[2])
+
+    def _tick_clock(self) -> None:
+        """A new minute: in the sidebar only the clock's own spot changes, the pill needs the whole picture."""
+        if self.clock_rect and self.current_surface is not self.base_surface:
+            old = self.clock_rect
+            self.current_surface.blit(self.base_surface, old[:2], old)
+            self._draw_time(self.current_surface, self.base_pane)
+            new = self.clock_rect
+            left, top = min(old[0], new[0]), min(old[1], new[1])
+            right, bottom = max(old[0] + old[2], new[0] + new[2]), max(old[1] + old[3], new[1] + new[3])
+            self.screen.update(self.current_surface, (left, top, right - left, bottom - top))
+            return
+        self.current_surface = self._with_clock(self.base_surface, self.base_pane)
+        self.transition.cut(self.screen, self.current_surface)
+
     def _with_clock(self, base, pane_w: int | None):
         """The slot with the clock pill drawn on a copy (the base stays clean for the next minute); the base itself if the clock is off."""
-        self.clock_shown = None
+        self.clock_shown = self.clock_rect = None
         if not self.config.overlay.clock:
             return base
         surf = base.copy()
@@ -332,20 +432,28 @@ class DisplayService:
         if pane_w is None or not self.config.calendar.enabled:
             return False
         from . import compose
-        from ..sidebar.render import time_tile
+        from ..sidebar.render import time_spot
         from ..sync.calendar_sync import today_in
         cal = self.config.calendar
-        text = self.overlay.clock_text(cal.timezone)
-        got = time_tile(text, self.cal_entries, today_in(cal.timezone), (self.screen_w - pane_w, self.screen_h),
-                        style=cal.style, horizon=cal.horizon_weeks, multi_line=cal.multi_line, weather=self.cal_weather, countdown=cal.countdown,
-                        pad=compose.sidebar_pad((self.screen_w, self.screen_h), cal),
-                        base=compose.sidebar_base((self.screen_w, self.screen_h), cal))
-        if got is None:
+        spot = time_spot(self.cal_entries, today_in(cal.timezone), (self.screen_w - pane_w, self.screen_h),
+                         style=cal.style, horizon=cal.horizon_weeks, multi_line=cal.multi_line, weather=self.cal_weather, countdown=cal.countdown,
+                         pad=compose.sidebar_pad((self.screen_w, self.screen_h), cal),
+                         base=compose.sidebar_base((self.screen_w, self.screen_h), cal))
+        if spot is None:
             return False
-        tile, (x, y) = got
-        surf.blit(self.pg.image.frombytes(tile.tobytes(), tile.size, "RGBA").convert_alpha(), (pane_w + x, y))
-        self.clock_shown = text
+        self.clock_spot = spot
+        self._draw_time(surf, pane_w)
         return True
+
+    def _draw_time(self, surf, pane_w: int) -> None:
+        """The time at the known spot (`clock_spot`); cheap, unlike finding the spot."""
+        from ..sidebar.render import time_image
+        cal = self.config.calendar
+        text = self.overlay.clock_text(cal.timezone)
+        tile, (x, y) = time_image(text, self.clock_spot, cal.style)
+        surf.blit(self.pg.image.frombytes(tile.tobytes(), tile.size, "RGBA"), (pane_w + x, y))
+        self.clock_shown = text
+        self.clock_rect = (pane_w + x, y, *tile.size)
 
     # ------------------------------------------------------------------
     # IPC
@@ -418,11 +526,10 @@ class DisplayService:
     # ------------------------------------------------------------------
 
     def show_black(self) -> None:
-        self.screen.fill((0, 0, 0))
-        self.pg.display.flip()
+        self.screen.black()
 
     def screen_off(self) -> None:
-        # Always blank pygame surface first: it is also the fallback when nothing can power the screen off (containers)
+        # Always blank the window first: it is also the fallback when nothing can power the screen off (containers)
         self.show_black()
         if self._windowed:
             return
@@ -485,16 +592,14 @@ class DisplayService:
                         force_render = self.handle_cmd("next")
                     elif event.key == self.pg.K_p:
                         self.handle_cmd("pause")
-                elif event.type == self.pg.VIDEORESIZE and self._windowed:
-                    self.screen_w, self.screen_h = event.w, event.h
-                    self.screen = self.pg.display.set_mode(
-                        (self.screen_w, self.screen_h), self.pg.RESIZABLE
-                    )
+                elif event.type == self.pg.WINDOWRESIZED and self._windowed:
+                    self.screen_w, self.screen_h = event.x, event.y
                     # Re-render current slot at new size immediately
                     slot = self.current_slot()
                     if slot:
                         rendered = self.render_slot(slot)
                         if rendered:
+                            self._show_scene()
                             self.base_surface, _, self.base_pane = rendered
                             self.current_surface = self._with_clock(self.base_surface, self.base_pane)
                             self.transition.cut(self.screen, self.current_surface)
@@ -532,6 +637,8 @@ class DisplayService:
                         break
                 continue
 
+            self._sync_effect()
+
             # Entering active hours — turn screen back on
             if not self.screen_is_on:
                 log.info("Entering active hours — screen on")
@@ -553,7 +660,7 @@ class DisplayService:
                 while rendered is None and attempts < len(self.queue):
                     slot = self.current_slot()
                     if slot:
-                        rendered = self.render_slot(slot)
+                        rendered = self._prepared(slot)
                     if rendered is None:
                         self.advance_slot()
                         attempts += 1
@@ -564,27 +671,19 @@ class DisplayService:
                     time.sleep(5)
                     continue
 
-                # Record view + publish current slot for web UI
+                # Publish current slot for web UI
                 displayed_slot = self.current_slot()
                 if displayed_slot:
-                    try:
-                        if displayed_slot["type"] == "single":
-                            self._record_view(displayed_slot["guid"])
-                        else:
-                            for g in displayed_slot["guids"]:
-                                self._record_view(g)
-                    except Exception:
-                        log.debug("Could not record view for slot %s", displayed_slot)
                     try:
                         import json as _json
                         ipc.current_file().write_text(_json.dumps(displayed_slot))
                     except OSError:
                         pass
 
-                base_surface, _, base_pane = rendered
-                new_surface = self._with_clock(base_surface, base_pane)
+                base_surface, new_surface, base_pane, self.next_scene, self.clock_shown, self.clock_rect, self.clock_spot = rendered
 
                 # Transition
+                self._show_scene()
                 if self.current_surface is not None:
                     style = self.config.transition.style
                     dur = self.config.transition.duration_ms
@@ -603,11 +702,11 @@ class DisplayService:
             # Clock: redraw once a minute from the clean base, without re-rendering photo or sidebar
             if (self.config.overlay.clock and self.base_surface is not None
                     and self.overlay.clock_text(self.config.calendar.timezone) != self.clock_shown):
-                self.current_surface = self._with_clock(self.base_surface, self.base_pane)
-                self.transition.cut(self.screen, self.current_surface)
+                self._tick_clock()
 
-            time.sleep(0.1)
+            self._idle(0.1)
 
+        self.screen.close()
         self.pg.quit()
 
 

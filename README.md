@@ -43,6 +43,11 @@ A self-hosted photo frame for a Raspberry Pi: your family's iCloud Shared Albums
   </tr>
 </table>
 
+**Occasions** (switched off until you choose them in the web UI)
+- Snow that settles on the photo edges and along the bottom, with Santa's sleigh passing by now and then; automatically in December
+- Confetti or rose petals on days you enter yourself (birthdays, anniversaries); on a wedding day the info line counts the years
+- Drawn by the graphics chip, 30 frames per second on a Pi Zero 2W
+
 **Running it**
 - A web UI for your phone (installable as an app, German or English): next photo, pause, hide a photo, albums, schedule, calendars, weather, style and language
 - Turns the TV off outside the hours you set (HDMI-CEC)

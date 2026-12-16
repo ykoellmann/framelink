@@ -44,25 +44,36 @@ def render_sidebar(entries: list, today: date, size: tuple, *, style: str = "dar
     return _get(entries, today, size, style, horizon, multi_line, rows, weather, show_time, countdown, pad, base)[0]
 
 
-def time_tile(text: str, entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
+def time_spot(entries: list, today: date, size: tuple, *, style: str = "dark", horizon: int = 4,
               multi_line: bool = True, rows: str = "zebra", weather: dict | None = None, countdown: bool = False,
-              pad: float | None = None, base: float | None = None):
-    """Die Uhrzeit für den reservierten Platz der Heute-Zeile: (RGBA-Kachel, (x, y)) in Leistenkoordinaten.
-    None, wenn die Leiste keine Heute-Zeile mit Uhr hat. Die Kachel enthält nur die Ziffern."""
+              pad: float | None = None, base: float | None = None) -> tuple | None:
+    """Wo die Uhr in der Heute-Zeile steht: (x, Mitte y, Breite, Schriftgröße). None, wenn es keinen Platz dafür gibt.
+    Braucht das Layout der ganzen Leiste, also einmal je Bild ermitteln und dann nur noch `time_image` aufrufen."""
     layout = _get(entries, today, size, style, horizon, multi_line, rows, weather, True, countdown, pad, base)[1]
     s = layout.status
     if s is None or s.time_icon_x is None:
         return None
-    t = THEMES[style]
-    f = fonts.get("grotesk", 600, s.time_px)
+    return s.time_x, s.cy, s.time_w, s.time_px
+
+
+def time_image(text: str, spot: tuple, style: str = "dark"):
+    """Die Uhrzeit für diesen Platz: (RGBA-Kachel, (x, y)) in Leistenkoordinaten. Die Kachel enthält nur die Ziffern."""
+    x0, cy, width, px = spot
+    f = fonts.get("grotesk", 600, px)
     cell = tab_cell(f)
-    top = s.cy - s.time_px * 1.1 / 2
-    base = fonts.baseline(f, top, 1.1 * s.time_px)
-    w, h = ceil(s.time_w) + 4, ceil(1.1 * s.time_px) + 6
+    top = cy - px * 1.1 / 2
+    base = fonts.baseline(f, top, 1.1 * px)
+    w, h = ceil(width) + 4, ceil(1.1 * px) + 6
     tile = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     x = 2.0
     for ch in text:
         cw = cell if ch.isdigit() else f.getlength(ch)
-        text_(tile, x + (cw - f.getlength(ch)) / 2, base - top + 2, ch, f, t.fg)
+        text_(tile, x + (cw - f.getlength(ch)) / 2, base - top + 2, ch, f, THEMES[style].fg)
         x += cw
-    return tile, (round(s.time_x) - 2, round(top) - 2)
+    return tile, (round(x0) - 2, round(top) - 2)
+
+
+def time_tile(text: str, entries: list, today: date, size: tuple, *, style: str = "dark", **layout):
+    """`time_spot` und `time_image` in einem; None ohne Platz für die Uhr."""
+    spot = time_spot(entries, today, size, style=style, **layout)
+    return None if spot is None else time_image(text, spot, style)

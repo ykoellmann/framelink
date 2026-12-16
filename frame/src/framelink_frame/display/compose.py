@@ -254,33 +254,47 @@ def _aspect(path: Path) -> float:
         return im.width / im.height
 
 
+def _layout(aspects: list[float], size: tuple[int, int], cal, has_info: bool, info_top: bool) -> tuple[list, int, int]:
+    """(photo rects, width of the photo area, height of the info strip) of a calendar slot."""
+    sw, sh = size
+    u = sw / 100
+    pane_w = pane_width(aspects, size, cal, has_info)
+    card = cal.edge == "card"
+    mg = sidebar_pad(size, cal) or 0                    # card: the one spacing, on the left, top and bottom; on the right the sidebar has it
+    if not has_info:
+        return [(x + mg, y + mg, w, h) for x, y, w, h in plan_layout(aspects, pane_w - mg, sh - 2 * mg)], pane_w, 0
+    _, free_h, foot_h = (bands(aspects, pane_w - mg, sh, u, PAD_U, CARD_FOOT_U) if card
+                         else bands(aspects, pane_w - mg, sh, u))
+    top = foot_h if info_top else free_h                # where the photos start
+    planned = plan_layout(aspects, pane_w - mg, sh - free_h - foot_h)
+    return [(x + mg, top, w, h) for x, _, w, h in planned], pane_w, foot_h
+
+
+def photo_rects(paths: list[Path], size: tuple[int, int], cal, has_info: bool, info_top: bool = False) -> tuple[list, int]:
+    """Where compose_slot puts the photos, and their corner radius; effects use it to lie on the edges."""
+    rects, _, _ = _layout([_aspect(p) for p in paths], size, cal, has_info, info_top)
+    return rects, round(CARD_RADIUS_U * size[0] / 100) if cal.edge == "card" else 0
+
+
 def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, today: date,
                  weather: dict | None = None, show_time: bool = False, info: tuple | None = None,
-                 info_top: bool = False) -> Image.Image:
+                 info_top: bool = False, note: str | None = None) -> Image.Image:
     """
     Render a photo slot (one photo or a portrait pair) plus the calendar sidebar.
     `cal` is the CalendarConfig; `entries` the registry entries from calendar.json.
     `info` = (left parts, right parts) of the info line: it gets its own strip under the photos, the same
     for every photo format, at the bottom or (`info_top`) at the top. None = no info line (overlay off).
+    `note` goes in the middle of the info line (years married).
     """
     sw, sh = size
     u = sw / 100
     i18n.set_language(cal.language)
     aspects = [_aspect(p) for p in paths]
-    pane_w = pane_width(aspects, size, cal, info is not None)
+    rects, pane_w, foot_h = _layout(aspects, size, cal, info is not None, info_top)
     side_w = sw - pane_w
 
     card = cal.edge == "card"
-    mg = sidebar_pad(size, cal) or 0                    # card: the one spacing, on the left, top and bottom; on the right the sidebar has it
-    if info is not None:
-        _, free_h, foot_h = (bands(aspects, pane_w - mg, sh, u, PAD_U, CARD_FOOT_U) if card
-                             else bands(aspects, pane_w - mg, sh, u))
-        top = foot_h if info_top else free_h              # where the photos start
-        planned = plan_layout(aspects, pane_w - mg, sh - free_h - foot_h)
-        rects = [(x + mg, top, w, h) for x, _, w, h in planned]
-    else:
-        foot_h = 0
-        rects = [(x + mg, y + mg, w, h) for x, y, w, h in plan_layout(aspects, pane_w - mg, sh - 2 * mg)]
+    mg = sidebar_pad(size, cal) or 0
     area_h = sh - foot_h                                  # where a bottom info line starts
     photos = [
         renderer._load_pil(p, fit=(r[2], r[3])).resize((r[2], r[3]), Image.LANCZOS)
@@ -329,6 +343,6 @@ def compose_slot(paths: list[Path], size: tuple[int, int], cal, entries: list, t
         full.paste(group, (gx, gy), group)
     if info is not None:
         # card: the text spans exactly the photo edges; otherwise it keeps its own margin from the pane edges
-        foot = render_footer(pane_w - mg, foot_h, u, cal.style, *info, margin_u=0) if card else render_footer(pane_w, foot_h, u, cal.style, *info)
+        foot = render_footer(pane_w - mg, foot_h, u, cal.style, *info, margin_u=0, note=note) if card else render_footer(pane_w, foot_h, u, cal.style, *info, note=note)
         full.paste(foot, (mg, 0 if info_top else area_h), foot)
     return full

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -42,6 +42,23 @@ class OverlayConfig(BaseModel):
 class TransitionConfig(BaseModel):
     style: Literal["fade", "cut"] = "fade"
     duration_ms: int = 1000
+
+
+class Occasion(BaseModel):
+    name: str = Field("", max_length=60)
+    date: str = Field(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")   # MM-DD, every year
+    effect: Literal["confetti", "petals", "snow"] = "confetti"
+    year: int | None = Field(None, ge=1900, le=2200)   # first year; with petals: "30 years married"
+
+
+class EffectsConfig(BaseModel):
+    mode: Literal["off", "auto", "snow", "confetti", "petals"] = "off"   # auto = occasion of the day, December: snow
+    occasions: list[Occasion] = Field(default_factory=list)
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _yaml_off(cls, v):
+        return "off" if v is False else v   # `mode: off` without quotes is a boolean in YAML
 
 
 class RotationConfig(BaseModel):
@@ -147,6 +164,7 @@ class Config(BaseModel):
     registry: RegistryConfig = Field(default_factory=RegistryConfig)
     overlay: OverlayConfig = Field(default_factory=OverlayConfig)
     transition: TransitionConfig = Field(default_factory=TransitionConfig)
+    effects: EffectsConfig = Field(default_factory=EffectsConfig)
     rotation: RotationConfig = Field(default_factory=RotationConfig)
     layout: LayoutConfig = Field(default_factory=LayoutConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)

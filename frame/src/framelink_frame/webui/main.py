@@ -20,7 +20,7 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 from pydantic import ValidationError
 
 from .. import ipc
-from ..config import CalendarConfig, Config, FiltersConfig, ScheduleConfig, WeatherConfig, load_config, config as _startup_config
+from ..config import CalendarConfig, Config, FiltersConfig, EffectsConfig, ScheduleConfig, WeatherConfig, load_config, config as _startup_config
 from ..sync import calendar_sync, weather as weather_api
 from ..sync.cache import load_queue, load_metadata, cache_size_mb, images_dir, calendar_path
 from ..sync.registry import list_calendar_sources
@@ -45,9 +45,13 @@ def _current_config() -> Config:
     return load_config(_CONFIG_PATH)
 
 
+_save_lock = threading.Lock()
+
+
 def _save_config(cfg: Config) -> None:
     _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _CONFIG_PATH.write_text(yaml.dump(json.loads(cfg.model_dump_json()), allow_unicode=True))
+    with _save_lock:   # two requests writing at once leave a broken file behind
+        _CONFIG_PATH.write_text(yaml.dump(json.loads(cfg.model_dump_json()), allow_unicode=True))
     _write_cmd("reload-config")
 
 
@@ -189,6 +193,7 @@ def api_display():
             "rotation": cfg.rotation.model_dump(),
             "transition": cfg.transition.model_dump(),
             "layout": cfg.layout.model_dump(),
+            "effects": cfg.effects.model_dump(),
         })
     body = request.get_json(force=True)
     update = {}
@@ -198,6 +203,12 @@ def api_display():
         update["transition"] = cfg.transition.model_copy(update=body["transition"])
     if "layout" in body:
         update["layout"] = cfg.layout.model_copy(update=body["layout"])
+    if "effects" in body:
+        try:
+            # Validate: an unknown value written to config.yaml would stop the display service
+            update["effects"] = EffectsConfig.model_validate({**cfg.effects.model_dump(), **body["effects"]})
+        except (ValidationError, TypeError):
+            return jsonify({"error": "Ungültiger Effekt oder Anlass"}), 400
     cfg = cfg.model_copy(update=update)
     _save_config(cfg)
     return jsonify({"ok": True})

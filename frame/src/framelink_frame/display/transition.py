@@ -1,5 +1,5 @@
 """
-Fade and cut transitions between two pygame Surfaces.
+Fade and cut transitions between two pygame Surfaces on a `screen.Screen`.
 """
 from __future__ import annotations
 
@@ -13,28 +13,31 @@ def fade(screen, surface_from, surface_to, duration_ms: int = 1000, area_w: int 
     Timed by the clock: a slow Pi shows fewer frames instead of a longer fade.
     area_w: only the first area_w pixels (the photo) are blended, the rest (calendar sidebar) switches at once.
     """
-    import pygame
+    w, h = surface_to.get_size()
+    photo = (0, 0, area_w or w, h)
+    rest = (photo[2], 0, w - photo[2], h)
+    # surface_from is what the screen shows, so its texture is usually there already
+    old, new = screen.base or screen.upload(surface_from), screen.upload(surface_to)
 
-    w, h = screen.get_size()
-    photo = pygame.Rect(0, 0, area_w or w, h)
-    rest = pygame.Rect(photo.w, 0, w - photo.w, h)
-
+    old.alpha = 255
     start = time.monotonic()
     while (t := (time.monotonic() - start) * 1000 / max(1, duration_ms)) < 1:
-        if rest.w:   # every frame: the display flips between two buffers
-            surface_to.set_alpha(None)
-            screen.blit(surface_to, rest.topleft, rest)
-        surface_to.set_alpha(int(255 * t))
-        screen.blit(surface_from, photo.topleft, photo)
-        screen.blit(surface_to, photo.topleft, photo)
-        pygame.display.flip()
+        old.draw(srcrect=photo, dstrect=photo)
+        new.alpha = int(255 * t)
+        new.draw(srcrect=photo, dstrect=photo)
+        if rest[2]:
+            new.alpha = 255
+            new.draw(srcrect=rest, dstrect=rest)
+        screen.present()
 
-    surface_to.set_alpha(None)
-    cut(screen, surface_to)
+    new.alpha = 255
+    screen.base = new
+    new.draw()
+    screen.present()
 
 
 def cut(screen, surface_to) -> None:
     """Instant switch to surface_to."""
-    import pygame
-    screen.blit(surface_to, (0, 0))
-    pygame.display.flip()
+    screen.base = screen.upload(surface_to)
+    screen.base.draw()
+    screen.present()

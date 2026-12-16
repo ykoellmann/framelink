@@ -229,7 +229,7 @@ main {
 .field { margin-bottom: 16px; }
 .field:last-child { margin-bottom: 0; }
 .field label { display: block; font-size: .72rem; font-weight: 700; color: var(--text-3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .07em; }
-select, input[type="number"], input[type="time"], input[type="text"], input[type="url"] {
+select, input[type="number"], input[type="time"], input[type="date"], input[type="text"], input[type="url"] {
   width: 100%; background: var(--bg-sunken); color: var(--text);
   border: 1.5px solid transparent; border-radius: var(--radius-sm);
   padding: 10px 12px; font-family: inherit; font-size: .92rem; appearance: none; -webkit-appearance: none;
@@ -447,6 +447,29 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
             <option value="cut">Schnitt</option>
           </select>
         </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="field">
+          <label>Effekt</label>
+          <select id="effectMode" onchange="saveEffects()">
+            <option value="off">Aus</option>
+            <option value="auto">Automatisch</option>
+            <option value="snow">Schnee und Schlitten</option>
+            <option value="confetti">Konfetti</option>
+            <option value="petals">Rosenblätter</option>
+          </select>
+          <div class="row-sub">Automatisch: am Tag eines Anlasses dessen Effekt, sonst Schnee im Dezember</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="row-label">Anlässe</div>
+        <div class="row-sub">Kommen jedes Jahr wieder. Mit Jahr bei Rosenblättern zeigt der Rahmen die Ehejahre.</div>
+        <div id="occasionList"></div>
+        <button class="btn btn-outline btn-block" onclick="addOccasion()">Anlass hinzufügen</button>
       </div>
     </div>
   </section>
@@ -738,6 +761,16 @@ const EN = {
  "Nach Album": "By album",
  "Übergang": "Transition",
  "Überblenden": "Crossfade",
+"Schnee und Schlitten": "Snow and sleigh",
+"Konfetti": "Confetti",
+"Rosenblätter": "Rose petals",
+"Automatisch: am Tag eines Anlasses dessen Effekt, sonst Schnee im Dezember": "Automatic: on an occasion its effect, otherwise snow in December",
+"Anlässe": "Occasions",
+"Kommen jedes Jahr wieder. Mit Jahr bei Rosenblättern zeigt der Rahmen die Ehejahre.": "They come back every year. With rose petals, the frame shows the years married.",
+"Anlass hinzufügen": "Add occasion",
+"Name, z. B. Hochzeitstag": "Name, e.g. wedding day",
+"Ungültiger Effekt oder Anlass": "Invalid effect or occasion",
+"Effekt": "Effect",
  "Schnitt": "Cut",
  "Bildinfo anzeigen": "Show info line",
  "Zeile mit Angaben zum Foto": "A line with details about the photo",
@@ -1152,6 +1185,9 @@ async function loadDisplayConfig() {
   document.getElementById("rotInterval").value      = disp.rotation.interval_minutes;
   document.getElementById("rotOrder").value         = disp.rotation.order;
   document.getElementById("transStyle").value       = disp.transition.style;
+  document.getElementById("effectMode").value       = disp.effects.mode;
+  _occasions = disp.effects.occasions;
+  renderOccasions();
   syncSegs();
 }
 
@@ -1175,6 +1211,47 @@ async function saveDisplay() {
     rotation:   { interval_minutes: +document.getElementById("rotInterval").value,
                   order: document.getElementById("rotOrder").value },
     transition: { style: document.getElementById("transStyle").value },
+  })});
+  toast(t("Gespeichert"));
+}
+
+// ── Effects and occasions ────────────────────────────────────────────
+let _occasions = [];
+const OCCASION_EFFECTS = [["confetti", "Konfetti"], ["petals", "Rosenblätter"], ["snow", "Schnee und Schlitten"]];
+
+function renderOccasions() {
+  const list = document.getElementById("occasionList");
+  list.replaceChildren(..._occasions.map((o, i) => {
+    const row = document.createElement("div");
+    row.className = "field";
+    row.style.cssText = "display:grid;gap:8px;margin-top:12px";
+    const name = document.createElement("input"), date = document.createElement("input"),
+          effect = document.createElement("select"), remove = document.createElement("button");
+    name.type = "text"; name.value = o.name; name.maxLength = 60; name.placeholder = t("Name, z. B. Hochzeitstag");
+    date.type = "date"; date.value = o.date ? `${o.year || new Date().getFullYear()}-${o.date}` : "";
+    for (const [value, label] of OCCASION_EFFECTS) effect.add(new Option(t(label), value));
+    effect.value = o.effect;
+    remove.className = "btn btn-outline"; remove.textContent = t("Entfernen");
+    name.onchange = () => { o.name = name.value; saveEffects(); };
+    date.onchange = () => {                      // the year of the date counts the years, the day repeats
+      const [y, m, d] = date.value.split("-");
+      o.year = +y || null; o.date = m && d ? `${m}-${d}` : ""; saveEffects();
+    };
+    effect.onchange = () => { o.effect = effect.value; saveEffects(); };
+    remove.onclick = () => { _occasions.splice(i, 1); renderOccasions(); saveEffects(); };
+    row.append(name, date, effect, remove);
+    return row;
+  }));
+}
+
+function addOccasion() {
+  _occasions.push({ name: "", date: "", effect: "petals", year: null });
+  renderOccasions();                              // saved once it has a date
+}
+
+async function saveEffects() {
+  await api("/api/config/display", { method: "POST", body: JSON.stringify({
+    effects: { mode: document.getElementById("effectMode").value, occasions: _occasions.filter(o => o.date) },
   })});
   toast(t("Gespeichert"));
 }

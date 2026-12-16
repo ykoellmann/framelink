@@ -1,5 +1,3 @@
-import sys
-import types
 from datetime import datetime, timedelta
 
 import pytest
@@ -51,50 +49,56 @@ def test_bad_times_are_rejected(bad):
         ActivePeriod(start=bad)
 
 
-class Rect:
-    def __init__(self, x, y, w, h):
-        self.x, self.y, self.w, self.h = x, y, w, h
-        self.topleft = (x, y)
+class Texture:
+    def __init__(self, name, log):
+        self.name, self.log, self.alpha = name, log, 255
+
+    def draw(self, srcrect=None, dstrect=None):
+        self.log.append((self.name, self.alpha, None if srcrect is None else (srcrect[0], srcrect[2])))
 
 
 class Surface:
-    def __init__(self, name, log):
-        self.name, self.log, self.alpha = name, log, None
+    def __init__(self, name):
+        self.name = name
 
     def get_size(self):
         return 1920, 1080
 
-    def set_alpha(self, a):
-        self.alpha = a
 
-    def blit(self, src, pos, area=None):
-        self.log.append((src.name, src.alpha, None if area is None else (area.x, area.w)))
+class Screen:
+    """One frame takes 300 ms, like a slow Pi."""
+
+    def __init__(self, clock):
+        self.clock, self.log, self.frames = clock, [], 0
+        self.base = None
+
+    def upload(self, surface):
+        return Texture(surface.name, self.log)
+
+    def present(self):
+        self.frames += 1
+        self.clock[0] += 0.3
 
 
 @pytest.fixture
-def screen_log(monkeypatch):
-    log, clock = [], [0.0]
-    flips = []
-
-    def flip():   # one frame takes 300 ms, like a slow Pi
-        flips.append(1)
-        clock[0] += 0.3
-
-    monkeypatch.setitem(sys.modules, "pygame", types.SimpleNamespace(Rect=Rect, display=types.SimpleNamespace(flip=flip)))
+def screen(monkeypatch):
+    clock = [0.0]
     monkeypatch.setattr(transition.time, "monotonic", lambda: clock[0])
-    return log, flips
+    return Screen(clock)
 
 
-def test_slow_hardware_gets_fewer_frames_not_a_longer_fade(screen_log):
-    log, flips = screen_log
-    transition.fade(Surface("screen", log), Surface("old", log), Surface("new", log), 1000)
-    assert len(flips) == 5   # frames at 0, 0.3, 0.6, 0.9 s and the final picture
-    assert log[-1] == ("new", None, None)
+def test_slow_hardware_gets_fewer_frames_not_a_longer_fade(screen):
+    transition.fade(screen, Surface("old"), Surface("new"), 1000)
+    assert screen.frames == 5   # frames at 0, 0.3, 0.6, 0.9 s and the final picture
+    assert screen.log[-1] == ("new", 255, None)
 
 
-def test_sidebar_switches_at_once_while_the_photo_blends(screen_log):
-    log, _ = screen_log
-    transition.fade(Surface("screen", log), Surface("old", log), Surface("new", log), 1000, area_w=1440)
-    assert log[0] == ("new", None, (1440, 480))                    # sidebar opaque, already the new one
-    assert ("old", None, (0, 1440)) in log                          # photo area: old picture ...
-    assert all(area == (0, 1440) for name, alpha, area in log if name == "new" and alpha is not None)  # ... blended only there
+def test_sidebar_switches_at_once_while_the_photo_blends(screen):
+    transition.fade(screen, Surface("old"), Surface("new"), 1000, area_w=1440)
+    assert screen.log[:3] == [("old", 255, (0, 1440)), ("new", 0, (0, 1440)), ("new", 255, (1440, 480))]
+    assert all(area == (0, 1440) for name, alpha, area in screen.log[:-1] if name == "new" and alpha < 255)
+
+
+def test_cut_shows_the_new_picture_at_once(screen):
+    transition.cut(screen, Surface("new"))
+    assert screen.log == [("new", 255, None)] and screen.frames == 1

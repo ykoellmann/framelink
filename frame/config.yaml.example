@@ -61,6 +61,10 @@ geocoding:
   user_agent: "framelink/0.1"
   language: de          # language of place names, e.g. "Rom, Italien" (en: "Rome, Italy")
 
+effects:
+  mode: "off"            # off | auto | snow | confetti | petals   (auto: occasion of the day, else snow in December)
+  occasions: []          # e.g. - {name: Wedding, date: "06-14", effect: petals, year: 1996}
+
 calendar:
   enabled: false        # true = calendar sidebar next to the photo (25 % of the screen)
   ids: []               # registry calendar ids to show on this frame; choose them in the web UI
