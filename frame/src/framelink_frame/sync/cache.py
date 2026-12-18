@@ -83,6 +83,11 @@ def save_queue(slots: list[Slot]) -> None:
     log.info("Queue saved: %d slot(s)", len(slots))
 
 
+def analysis_path() -> Path:
+    """Last face analysis from the registry, for syncs without it."""
+    return _cache_dir() / "analysis.json"
+
+
 # ---------------------------------------------------------------------------
 # Calendar store (written by the calendar sync, read by the display)
 # ---------------------------------------------------------------------------

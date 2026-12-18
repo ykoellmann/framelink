@@ -12,6 +12,7 @@ import logging
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from ..config import config
 from .icloud import PhotoMeta
@@ -89,6 +90,21 @@ def upsert_album(
             """,
             (token, album_name, owner_first, owner_last),
         )
+
+
+def get_albums() -> list[SimpleNamespace]:
+    """The albums as the registry last listed them, for when it cannot be reached."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT token, album_name, owner_first, owner_last FROM albums").fetchall()
+    return [SimpleNamespace(**dict(r)) for r in rows]
+
+
+def remove_other_albums(keep: set[str]) -> int:
+    """Forget albums, and their photos, that are not in `keep`. View history stays. Returns albums removed."""
+    marks = ",".join("?" * len(keep))
+    with _connect() as conn:
+        conn.execute(f"DELETE FROM photos WHERE token NOT IN ({marks})", list(keep))
+        return conn.execute(f"DELETE FROM albums WHERE token NOT IN ({marks})", list(keep)).rowcount
 
 
 def upsert_photos(photos: list[PhotoMeta]) -> None:

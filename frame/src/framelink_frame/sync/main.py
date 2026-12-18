@@ -2,13 +2,13 @@
 Framelink sync service — run by a systemd timer (or directly for testing).
 
 Flow:
-  1. Fetch album list from the registry
+  1. Fetch album list from the registry (unreachable: use the albums it listed last)
   2. Upsert albums into local DB
   3. Refresh metadata from iCloud for stale albums (>24 h since last sync)
   4. Build display queue using time-decay score-based selection
   5. Download images for queue slots not yet cached
-  6. Evict stale images from disk
-  7. Write queue.json for the display service
+  6. Write queue.json for the display service
+  7. Evict stale images from disk
   8. Signal display service to reload queue
 
 Usage:
@@ -17,6 +17,7 @@ Usage:
 """
 from __future__ import annotations
 
+import json
 import logging
 import sys
 import time
@@ -27,7 +28,8 @@ import httpx
 from .. import ipc
 from ..config import config
 from . import db
-from .cache import image_path, is_downloaded, save_queue, evict_stale_images, cache_size_mb
+from .cache import (analysis_path, atomic_write_text, cache_size_mb, evict_stale_images, image_path,
+                    is_downloaded, load_queue, save_queue)
 from .icloud import fetch_album_photos, resolve_download_urls
 from .queue import build_queue, active_guids, needed_cache_size
 from .registry import fetch_albums, fetch_photo_analysis
@@ -61,6 +63,25 @@ def _download_photo(guid: str, url: str) -> bool:
         return False
 
 
+def _unreachable(exc: Exception) -> bool:
+    """No connection to the registry. 502 and up is a proxy or tunnel saying the same."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 502
+    return isinstance(exc, (httpx.NetworkError, httpx.TimeoutException))
+
+
+def _face_areas(offline: bool) -> dict[str, float]:
+    """The registry's face analysis, or the last one it delivered."""
+    areas = {} if offline else fetch_photo_analysis()
+    if areas:
+        atomic_write_text(analysis_path(), json.dumps(areas))
+        return areas
+    try:
+        return json.loads(analysis_path().read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def run_sync() -> None:
     start = time.monotonic()
     log.info("=== Sync started ===")
@@ -70,11 +91,16 @@ def run_sync() -> None:
     # ------------------------------------------------------------------ 1+2
     # Fetch albums from registry, upsert into DB
     # ------------------------------------------------------------------
+    offline = False
     try:
         albums = fetch_albums()
-    except Exception:
-        log.exception("Could not reach registry — aborting sync")
-        sys.exit(1)
+    except Exception as exc:
+        albums = db.get_albums() if _unreachable(exc) else []
+        if not albums:
+            log.exception("Registry request failed — aborting sync")
+            sys.exit(1)
+        offline = True
+        log.warning("Registry unreachable, using the %d album(s) it listed last", len(albums))
 
     if not albums:
         log.info("No albums registered — nothing to sync")
@@ -84,6 +110,11 @@ def run_sync() -> None:
         db.upsert_album(
             album.token, album.album_name, album.owner_first, album.owner_last
         )
+
+    if not offline:
+        removed = db.remove_other_albums({a.token for a in albums})
+        if removed:
+            log.info("Removed %d album(s) the registry no longer lists", removed)
 
     # ------------------------------------------------------------------ 3
     # Refresh metadata from iCloud for albums not synced in the last 24 h
@@ -117,7 +148,7 @@ def run_sync() -> None:
 
     all_photos = {p.guid: p for p in db.get_all_photos()}
     if config.filters.people_share is not None:
-        areas = fetch_photo_analysis()
+        areas = _face_areas(offline)
         for guid, photo in all_photos.items():
             photo.face_area = areas.get(guid)
         log.info("Face analysis for %d of %d photo(s)", len(areas.keys() & all_photos.keys()), len(all_photos))
@@ -140,6 +171,7 @@ def run_sync() -> None:
         len(needed), len(needed) - len(missing), len(missing),
     )
 
+    download_errors = 0
     if missing:
         by_token: dict[str, list[str]] = {}
         for guid in missing:
@@ -154,6 +186,7 @@ def run_sync() -> None:
                 urls = resolve_download_urls(token, token_photos)
             except Exception:
                 log.exception("Could not resolve download URLs for token %s", token[:8])
+                download_errors += 1
                 continue
 
             for guid in guids:
@@ -166,24 +199,33 @@ def run_sync() -> None:
                     download_ok += 1
                 else:
                     download_fail += 1
+                    download_errors += 1
 
         log.info("Downloads: %d ok, %d failed", download_ok, download_fail)
 
-    # ------------------------------------------------------------------ 6
-    # Evict images and DB local_path entries no longer in the queue
+    # ------------------------------------------------------------------ 6+7
+    # Write the queue with what is really there, then tidy the cache. Without a connection to iCloud
+    # the current queue and the cached images must survive.
     # ------------------------------------------------------------------
-    evict_stale_images(needed)
-    db.evict_stale_local_paths(needed)
+    ready = [s for s in slots if all(is_downloaded(g) for g in active_guids([s]))]
+    if load_queue() and (not all_photos or (slots and not ready)
+                         or (download_errors and len(ready) * 2 < len(slots))):
+        log.warning("Only %d of %d new slot(s) available — keeping the current queue", len(ready), len(slots))
+        return
 
-    # ------------------------------------------------------------------ 7+8
-    # Write queue, signal display service
+    save_queue(ready)
+    if not download_errors:
+        keep = active_guids(ready)
+        evict_stale_images(keep)
+        db.evict_stale_local_paths(keep)
+
+    # ------------------------------------------------------------------ 8
+    # Signal display service
     # ------------------------------------------------------------------
-    save_queue(slots)
-
     elapsed = time.monotonic() - start
     log.info(
         "=== Sync done in %.1fs — %d slot(s), %.1f MB cached ===",
-        elapsed, len(slots), cache_size_mb(),
+        elapsed, len(ready), cache_size_mb(),
     )
 
     _send_cmd("reload-queue")
