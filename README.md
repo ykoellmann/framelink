@@ -249,6 +249,7 @@ overlay:
     album_name: true
     owner: true
     date: true
+    location: true       # town and country, from the photo's GPS data
 
 calendar:                # sidebar with a date header and a 2-4 week timeline, see docs/calendar.md
   enabled: false         # false = full-screen photos as before
@@ -319,7 +320,7 @@ Rollback: set `calendar.enabled: false` (frame) or `alembic downgrade 0001` (reg
 
 ## iCloud Shared Album API
 
-Framelink uses the public iCloud Shared Album API (reverse-engineered, no official Apple support):
+Framelink reads shared albums without an Apple account (reverse-engineered, no official Apple support). Current links (`photos.icloud.com/shared/album/…`) are read the way the iCloud web page does it, see [`cloudkit.py`](frame/src/framelink_frame/sync/cloudkit.py). Old public-website links (`#…`) work like this:
 
 1. Extract token from URL fragment (`#…`)
 2. Derive cluster ID from token prefix
@@ -329,7 +330,7 @@ Framelink uses the public iCloud Shared Album API (reverse-engineered, no offici
 
 No Apple account, no login, no 2FA.
 
-> **Note:** Apple strips GPS coordinates from Shared Album photos before distribution. Location metadata is not available.
+> **Location:** current links deliver the photos' GPS position. The frame turns it into town and country with [Nominatim](https://nominatim.openstreetmap.org) (OpenStreetMap) for the info line; switch it off with `overlay.fields.location: false`. Old public-website links may not carry a position.
 
 ---
 
@@ -372,7 +373,7 @@ FRAMELINK_CONFIG=config.yaml.example python -m framelink_frame.webui.main
 - Weather data: [Open-Meteo](https://open-meteo.com), CC BY 4.0, free for non-commercial use.
 - The iCloud Shared Album API is not officially documented and may change without notice.
 - pygame on KMS/DRM (without X11) needs validation on Pi Zero 2W — fallback: `fbi` with pre-rendered images.
-- GPS/location data is stripped by Apple when photos are added to Shared Albums and cannot be recovered.
+- The place in the info line needs GPS data in the photo; old public-website links may not deliver it.
 
 ---
 
