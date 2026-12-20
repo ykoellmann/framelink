@@ -48,3 +48,15 @@ def test_every_page_title_has_an_english_translation():
     en = json.loads(re.search(r"const EN = (\{.*?\n\});", html, re.S).group(1))
     titles = re.findall(r'data-title="([^"]+)"', html) + re.findall(r'class="menu-title">([^<]+)<', html)
     assert titles and [t for t in titles if t not in en] == []
+
+
+def test_effect_rules_are_saved_read_back_and_bad_ones_refused(cfg_file):
+    client = webui.app.test_client()
+    rule = {"effect": "confetti", "repeat": "weekly", "days": ["fri"], "time_start": "18:00", "time_end": "23:00"}
+    assert client.post("/api/config/display", json={"effects": {"mode": "auto", "rules": [rule]}}).get_json() == {"ok": True}
+    saved = load_config(cfg_file).effects
+    assert saved.mode == "auto" and [(r.effect, r.days, r.time_start) for r in saved.rules] == [("confetti", ["fri"], "18:00")]
+    assert "effect_now" in client.get("/api/config/display").get_json()
+    before = cfg_file.read_text()
+    bad = client.post("/api/config/display", json={"effects": {"rules": [{"repeat": "once", "start": "2026-02-30"}]}})
+    assert bad.status_code == 400 and cfg_file.read_text() == before

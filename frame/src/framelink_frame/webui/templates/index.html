@@ -259,6 +259,13 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
 .btn-outline { background: transparent; border-color: var(--border); color: var(--text); }
 .btn-block { width: 100%; margin-top: 12px; }
 
+/* ── Effekt-Regeln ──────────────────────────────────────────────────── */
+.rule { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--border-soft); }
+.rule-head { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.rule-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mini { font-size: .68rem; font-weight: 700; color: var(--text-3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .07em; }
+.rule .day-row { margin: 0; }
+
 /* ── Zeitplan ───────────────────────────────────────────────────────── */
 .period-row { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center; margin-bottom: 10px; }
 .period-sep { color: var(--text-3); font-size: .85rem; text-align: center; }
@@ -386,6 +393,11 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
         <span class="menu-main"><div class="menu-title">Zeitplan</div><div class="menu-val" id="sumSchedule">…</div></span>
         <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
       </button>
+      <button class="menu-row" data-go="settings/effects">
+        <span class="tile t-orange"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2.1L22 18l-2.3.9L19 21l-.7-2.1L16 18l2.3-.9z"/></svg></span>
+        <span class="menu-main"><div class="menu-title">Effekte</div><div class="menu-val" id="sumEffects">…</div></span>
+        <svg class="chev" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+      </button>
     </div>
 
     <div class="section-label">Kalender</div>
@@ -449,29 +461,6 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
         </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-body">
-        <div class="field">
-          <label>Effekt</label>
-          <select id="effectMode" onchange="saveEffects()">
-            <option value="off">Aus</option>
-            <option value="auto">Automatisch</option>
-            <option value="snow">Schnee und Schlitten</option>
-            <option value="confetti">Konfetti</option>
-            <option value="petals">Rosenblätter</option>
-          </select>
-          <div class="row-sub">Automatisch: am Tag eines Anlasses dessen Effekt, sonst Schnee im Dezember</div>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body">
-        <div class="row-label">Anlässe</div>
-        <div class="row-sub">Kommen jedes Jahr wieder. Mit Jahr bei Rosenblättern zeigt der Rahmen die Ehejahre.</div>
-        <div id="occasionList"></div>
-        <button class="btn btn-outline btn-block" onclick="addOccasion()">Anlass hinzufügen</button>
-      </div>
-    </div>
   </section>
 
   <!-- Bildinfo und Uhr ──────────────────────────────────────────────────── -->
@@ -533,6 +522,20 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
         </button>
       </div>
     </div>
+  </section>
+
+  <!-- Effekte ───────────────────────────────────────────────────────────── -->
+  <section class="page" data-page="settings/effects" data-title="Effekte">
+    <p class="page-note">Effekte laufen über dem Foto, an den Tagen und Zeiten, die du hier festlegst. Passen mehrere Regeln, gewinnt die genauere: mit Uhrzeit vor ganztägig, dann der kürzere Zeitraum. Änderungen werden gespeichert.</p>
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div><div class="row-label">Effekte</div><div class="row-sub" id="effectNow"></div></div>
+          <label class="toggle"><input type="checkbox" id="effectsOn" onchange="saveEffects()"><span class="toggle-track"></span></label>
+        </div>
+      </div>
+    </div>
+    <div id="effectCards"></div>
   </section>
 
   <!-- Kalenderleiste ────────────────────────────────────────────────────── -->
@@ -764,13 +767,30 @@ const EN = {
 "Schnee und Schlitten": "Snow and sleigh",
 "Konfetti": "Confetti",
 "Rosenblätter": "Rose petals",
-"Automatisch: am Tag eines Anlasses dessen Effekt, sonst Schnee im Dezember": "Automatic: on an occasion its effect, otherwise snow in December",
-"Anlässe": "Occasions",
-"Kommen jedes Jahr wieder. Mit Jahr bei Rosenblättern zeigt der Rahmen die Ehejahre.": "They come back every year. With rose petals, the frame shows the years married.",
-"Anlass hinzufügen": "Add occasion",
-"Name, z. B. Hochzeitstag": "Name, e.g. wedding day",
-"Ungültiger Effekt oder Anlass": "Invalid effect or occasion",
-"Effekt": "Effect",
+"Effekte": "Effects",
+"Effekte laufen über dem Foto, an den Tagen und Zeiten, die du hier festlegst. Passen mehrere Regeln, gewinnt die genauere: mit Uhrzeit vor ganztägig, dann der kürzere Zeitraum. Änderungen werden gespeichert.": "Effects run over the photo on the days and at the times you set here. If several rules fit, the more exact one wins: with a time of day before all day, then the shorter period. Changes are saved.",
+"Gerade läuft: {e}": "Running now: {e}",
+"Gerade läuft kein Effekt": "No effect running now",
+"Schnee bleibt auf den Bildrändern liegen, ab und zu fliegt ein Schlitten durchs Bild": "Snow settles on the picture edges, now and then a sleigh flies across",
+"Konfetti fällt über das Foto und bleibt kurz liegen": "Confetti falls over the photo and lies there for a moment",
+"Rosenblätter und Herzen schweben herab. Mit Jahr zeigt der Rahmen die Ehejahre.": "Rose petals and hearts drift down. With a year, the frame shows the years married.",
+"Einmalig": "Once",
+"Jährlich": "Yearly",
+"Monatlich": "Monthly",
+"Wöchentlich": "Weekly",
+"Jedes Jahr, das Jahr zählt nicht": "Every year, the year does not count",
+"Jeden Monat, nur der Tag zählt": "Every month, only the day counts",
+"Von": "From",
+"Bis (leer = ein Tag)": "To (empty = one day)",
+"Uhrzeit von": "Time from",
+"bis": "to",
+"Ohne Uhrzeit gilt der ganze Tag": "Without a time the whole day counts",
+"Seit Jahr (für „N Jahre verheiratet“)": "Since year (for “N years married”)",
+"Name (optional), z. B. Hochzeitstag": "Name (optional), e.g. wedding day",
+"Bitte beide Uhrzeiten ausfüllen": "Please fill in both times",
+"Ungültige Regel": "Invalid rule",
+"1 Regel": "1 rule",
+"{n} Regeln": "{n} rules",
  "Schnitt": "Cut",
  "Bildinfo anzeigen": "Show info line",
  "Zeile mit Angaben zum Foto": "A line with details about the photo",
@@ -956,6 +976,7 @@ const LOADERS = {
   "settings/rotation":  () => loadDisplayConfig(),
   "settings/overlay":   () => loadDisplayConfig(),
   "settings/schedule":  () => loadSchedule(),
+  "settings/effects":   () => loadEffects(),
   "settings/sidebar":   () => loadCalendar(),
   "settings/calendars": () => loadCalendar(),
   "settings/weather":   () => loadWeather(),
@@ -1000,6 +1021,10 @@ function loadSummaries() {
   const safe = (p, f) => p.then(f).catch(() => {});
   safe(api("/api/albums"), a => setSum("sumAlbums", t("{a} von {b} aktiv", { a: a.filter(x => x.enabled).length, b: a.length })));
   safe(api("/api/config/display"), d => setSum("sumRotation", t("Alle {n} Min. · {o}", { n: d.rotation.interval_minutes, o: ORDERS[d.rotation.order] || d.rotation.order })));
+  safe(api("/api/config/display"), d => {
+    const n = d.effects.rules.length;
+    setSum("sumEffects", d.effects.mode === "off" ? t("Aus") : n === 1 ? t("1 Regel") : t("{n} Regeln", { n }));
+  });
   safe(api("/api/config/overlay"), o => setSum("sumOverlay", `${o.enabled ? t("Bildinfo an") : t("Bildinfo aus")} · ${o.clock ? t("Uhr an") : t("Uhr aus")}`));
   safe(api("/api/config/schedule"), s => {
     const p = s.active_periods;
@@ -1185,9 +1210,6 @@ async function loadDisplayConfig() {
   document.getElementById("rotInterval").value      = disp.rotation.interval_minutes;
   document.getElementById("rotOrder").value         = disp.rotation.order;
   document.getElementById("transStyle").value       = disp.transition.style;
-  document.getElementById("effectMode").value       = disp.effects.mode;
-  _occasions = disp.effects.occasions;
-  renderOccasions();
   syncSegs();
 }
 
@@ -1215,45 +1237,91 @@ async function saveDisplay() {
   toast(t("Gespeichert"));
 }
 
-// ── Effects and occasions ────────────────────────────────────────────
-let _occasions = [];
-const OCCASION_EFFECTS = [["confetti", "Konfetti"], ["petals", "Rosenblätter"], ["snow", "Schnee und Schlitten"]];
+// ── Effects ──────────────────────────────────────────────────────────
+let _rules = [];
+let _effectsTimer = null;
+const EFFECT_INFO = [
+  ["snow", "Schnee und Schlitten", "Schnee bleibt auf den Bildrändern liegen, ab und zu fliegt ein Schlitten durchs Bild"],
+  ["confetti", "Konfetti", "Konfetti fällt über das Foto und bleibt kurz liegen"],
+  ["petals", "Rosenblätter", "Rosenblätter und Herzen schweben herab. Mit Jahr zeigt der Rahmen die Ehejahre."],
+];
+const REPEATS = [["once", "Einmalig"], ["yearly", "Jährlich"], ["monthly", "Monatlich"], ["weekly", "Wöchentlich"]];
+const REPEAT_HINT = { once: "", yearly: "Jedes Jahr, das Jahr zählt nicht", monthly: "Jeden Monat, nur der Tag zählt", weekly: "" };
 
-function renderOccasions() {
-  const list = document.getElementById("occasionList");
-  list.replaceChildren(..._occasions.map((o, i) => {
-    const row = document.createElement("div");
-    row.className = "field";
-    row.style.cssText = "display:grid;gap:8px;margin-top:12px";
-    const name = document.createElement("input"), date = document.createElement("input"),
-          effect = document.createElement("select"), remove = document.createElement("button");
-    name.type = "text"; name.value = o.name; name.maxLength = 60; name.placeholder = t("Name, z. B. Hochzeitstag");
-    date.type = "date"; date.value = o.date ? `${o.year || new Date().getFullYear()}-${o.date}` : "";
-    for (const [value, label] of OCCASION_EFFECTS) effect.add(new Option(t(label), value));
-    effect.value = o.effect;
-    remove.className = "btn btn-outline"; remove.textContent = t("Entfernen");
-    name.onchange = () => { o.name = name.value; saveEffects(); };
-    date.onchange = () => {                      // the year of the date counts the years, the day repeats
-      const [y, m, d] = date.value.split("-");
-      o.year = +y || null; o.date = m && d ? `${m}-${d}` : ""; saveEffects();
-    };
-    effect.onchange = () => { o.effect = effect.value; saveEffects(); };
-    remove.onclick = () => { _occasions.splice(i, 1); renderOccasions(); saveEffects(); };
-    row.append(name, date, effect, remove);
-    return row;
-  }));
+async function loadEffects() {
+  if (_effectsTimer) return;   // keep edits that are about to be saved
+  const d = await api("/api/config/display");
+  _rules = d.effects.rules;
+  document.getElementById("effectsOn").checked = d.effects.mode !== "off";
+  const now = EFFECT_INFO.find(e => e[0] === d.effect_now);
+  document.getElementById("effectNow").textContent = now ? t("Gerade läuft: {e}", { e: t(now[1]) }) : t("Gerade läuft kein Effekt");
+  renderRules();
 }
 
-function addOccasion() {
-  _occasions.push({ name: "", date: "", effect: "petals", year: null });
-  renderOccasions();                              // saved once it has a date
+function ruleHtml(r, i) {
+  const date = (key, label) => `<div><div class="mini">${label}</div>
+    <input type="date" value="${r[key] || ""}" onchange="setRule(${i},'${key}',this.value||null)"></div>`;
+  const time = (key, label) => `<div><div class="mini">${label}</div>
+    <input type="time" value="${r[key] || ""}" onchange="setRule(${i},'${key}',this.value||null)"></div>`;
+  return `<div class="rule">
+    <div class="rule-head">
+      <input type="text" value="${esc(r.name)}" maxlength="60" placeholder="${esc(t("Name (optional), z. B. Hochzeitstag"))}" onchange="setRule(${i},'name',this.value)">
+      <button class="period-del" onclick="removeRule(${i})" title="${t("Entfernen")}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <select onchange="setRule(${i},'repeat',this.value,true)">${REPEATS.map(([k, l]) => `<option value="${k}"${k === r.repeat ? " selected" : ""}>${t(l)}</option>`).join("")}</select>
+    ${r.repeat === "weekly" ? `<div class="day-row">${DAYS.map(([key, label]) => `
+      <button type="button" class="day" aria-pressed="${r.days.includes(key)}" onclick="toggleRuleDay(${i},'${key}')">${label}</button>`).join("")}</div>`
+    : `<div class="rule-pair">${date("start", t("Von"))}${date("end", t("Bis (leer = ein Tag)"))}</div>
+       ${REPEAT_HINT[r.repeat] ? `<div class="row-sub" style="margin:0">${t(REPEAT_HINT[r.repeat])}</div>` : ""}`}
+    <div class="rule-pair">${time("time_start", t("Uhrzeit von"))}${time("time_end", t("bis"))}</div>
+    <div class="row-sub" style="margin:0">${t("Ohne Uhrzeit gilt der ganze Tag")}</div>
+    ${r.effect === "petals" && r.repeat === "yearly" ? `<div><div class="mini">${t("Seit Jahr (für „N Jahre verheiratet“)")}</div>
+      <input type="number" min="1900" max="2200" placeholder="1996" value="${r.year || ""}" onchange="setRule(${i},'year',this.value ? +this.value : null)"></div>` : ""}
+  </div>`;
 }
+
+function renderRules() {
+  document.getElementById("effectCards").innerHTML = EFFECT_INFO.map(([key, label, info]) => `
+    <div class="section-label">${t(label)}</div>
+    <div class="card"><div class="card-body">
+      <div class="row-sub" style="margin:0">${t(info)}</div>
+      ${_rules.map((r, i) => r.effect === key ? ruleHtml(r, i) : "").join("")}
+      <button class="btn btn-outline btn-block" onclick="addRule('${key}')">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        ${t("Zeitraum hinzufügen")}
+      </button>
+    </div></div>`).join("");
+}
+
+function setRule(i, key, value, redraw) {
+  _rules[i][key] = value;
+  if (redraw) renderRules();
+  saveEffectsSoon();
+}
+function toggleRuleDay(i, day) {
+  const on = new Set(_rules[i].days);
+  if (!on.delete(day)) on.add(day);
+  setRule(i, "days", DAYS.map(d => d[0]).filter(k => on.has(k)), true);
+}
+function addRule(effect) {
+  _rules.push({ effect, name: "", repeat: "yearly", start: null, end: null, days: [], time_start: null, time_end: null, year: null });
+  renderRules();   // saved once it has a date
+}
+function removeRule(i) { _rules.splice(i, 1); renderRules(); saveEffectsSoon(); }
+
+// Wait a moment: phone date and time pickers report every turn of the wheel
+function saveEffectsSoon() { clearTimeout(_effectsTimer); _effectsTimer = setTimeout(saveEffects, 1500); }
 
 async function saveEffects() {
-  await api("/api/config/display", { method: "POST", body: JSON.stringify({
-    effects: { mode: document.getElementById("effectMode").value, occasions: _occasions.filter(o => o.date) },
+  clearTimeout(_effectsTimer); _effectsTimer = null;
+  if (_rules.some(r => !r.time_start !== !r.time_end)) { toast(t("Bitte beide Uhrzeiten ausfüllen")); return; }
+  const ready = _rules.filter(r => r.repeat === "weekly" ? r.days.length : r.start);
+  const r = await api("/api/config/display", { method: "POST", body: JSON.stringify({
+    effects: { mode: document.getElementById("effectsOn").checked ? "auto" : "off", rules: ready },
   })});
-  toast(t("Gespeichert"));
+  toast(r.ok ? t("Gespeichert") : (r.error ? te(r.error) : t("Speichern fehlgeschlagen")));
 }
 
 // ── Schedule ─────────────────────────────────────────────────────────

@@ -44,8 +44,9 @@ A self-hosted photo frame for a Raspberry Pi: your family's iCloud Shared Albums
 </table>
 
 **Occasions** (switched off until you choose them in the web UI)
-- Snow that settles on the photo edges and along the bottom, with Santa's sleigh passing by now and then; automatically in December
+- Snow that settles on the photo edges and along the bottom, with Santa's sleigh passing by now and then; set up for December
 - Confetti or rose petals on days you enter yourself (birthdays, anniversaries); on a wedding day the info line counts the years
+- Rules per effect: a day or a period, once, yearly, monthly or weekly, optionally within a time of day (for example confetti every Friday from 18:00)
 - Drawn by the graphics chip, 30 frames per second on a Pi Zero 2W
 
 **Running it**

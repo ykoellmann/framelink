@@ -325,8 +325,8 @@ class DisplayService:
 
     def _sync_effect(self) -> None:
         """Start or stop the effect according to config and date."""
-        from ..sync.calendar_sync import today_in
-        name = self.effects.active(self.config.effects, today_in(self.config.calendar.timezone))[0]
+        from ..sync.calendar_sync import now_in
+        name = self.effects.active(self.config.effects, now_in(self.config.calendar.timezone))[0]
         if name == self.effect_name:
             return
         log.info("Effect: %s", name or "none")
@@ -339,8 +339,8 @@ class DisplayService:
 
     def _note(self, cal) -> str | None:
         """"30 years married" on a wedding day, for the info line."""
-        from ..sync.calendar_sync import today_in
-        years = self.effects.active(self.config.effects, today_in(cal.timezone))[1]
+        from ..sync.calendar_sync import now_in
+        years = self.effects.active(self.config.effects, now_in(cal.timezone))[1]
         if years is None:
             return None
         return i18n.word("married_one" if years == 1 else "married", n=years)

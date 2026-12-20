@@ -7,6 +7,7 @@ Every field has a sane default so the frame boots with minimal config.
 from __future__ import annotations
 
 import os
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -44,23 +45,6 @@ class TransitionConfig(BaseModel):
     duration_ms: int = 1000
 
 
-class Occasion(BaseModel):
-    name: str = Field("", max_length=60)
-    date: str = Field(pattern=r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")   # MM-DD, every year
-    effect: Literal["confetti", "petals", "snow"] = "confetti"
-    year: int | None = Field(None, ge=1900, le=2200)   # first year; with petals: "30 years married"
-
-
-class EffectsConfig(BaseModel):
-    mode: Literal["off", "auto", "snow", "confetti", "petals"] = "off"   # auto = occasion of the day, December: snow
-    occasions: list[Occasion] = Field(default_factory=list)
-
-    @field_validator("mode", mode="before")
-    @classmethod
-    def _yaml_off(cls, v):
-        return "off" if v is False else v   # `mode: off` without quotes is a boolean in YAML
-
-
 class RotationConfig(BaseModel):
     interval_minutes: float = 30
     order: Literal["random", "chronological", "album_grouped"] = "random"
@@ -94,6 +78,64 @@ class ScheduleConfig(BaseModel):
     active_periods: list[ActivePeriod] = Field(
         default_factory=lambda: [ActivePeriod()]
     )
+
+
+def _iso_date(v: str | None) -> str | None:
+    if v:
+        date.fromisoformat(v)   # a pattern alone lets 2026-02-30 through
+    return v
+
+
+class EffectRule(BaseModel):
+    """When an effect runs: a day or a period, repeated once, yearly, monthly or weekly, optionally within a time of day."""
+    effect: Literal["confetti", "petals", "snow"] = "confetti"
+    name: str = Field("", max_length=60)
+    repeat: Literal["once", "yearly", "monthly", "weekly"] = "yearly"
+    # First and last day. Yearly counts month and day only, monthly only the day; no end = one day.
+    # Weekly needs neither: it runs on `days`.
+    start: str | None = Field(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+    end: str | None = Field(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+    days: list[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]] = Field(default_factory=list)
+    time_start: str | None = Field(None, pattern=_HHMM)   # both or none; earlier end = over midnight
+    time_end: str | None = Field(None, pattern=_HHMM)
+    year: int | None = Field(None, ge=1900, le=2200)   # yearly rose petals: first year, "30 years married"
+
+    @model_validator(mode="after")
+    def _check(self):
+        _iso_date(self.start), _iso_date(self.end)
+        if self.repeat == "weekly":
+            if not self.days:
+                raise ValueError("weekly needs days")
+        elif not self.start:
+            raise ValueError("start is missing")
+        elif self.repeat == "once" and self.end and self.end < self.start:
+            raise ValueError("end before start")
+        if bool(self.time_start) != bool(self.time_end):
+            raise ValueError("time needs start and end")
+        return self
+
+
+DECEMBER_SNOW = {"effect": "snow", "name": "Dezember", "repeat": "yearly", "start": "2000-12-01", "end": "2000-12-31"}
+
+
+class EffectsConfig(BaseModel):
+    mode: Literal["off", "auto", "snow", "confetti", "petals"] = "off"   # auto = by rules; the others run always
+    rules: list[EffectRule] = Field(default_factory=lambda: [EffectRule(**DECEMBER_SNOW)])
+
+    @model_validator(mode="before")
+    @classmethod
+    def _occasions(cls, data):
+        """Frames of v1.2.0 stored `occasions` (a day each year, plus snow in December): they become rules."""
+        if isinstance(data, dict) and "occasions" in data and "rules" not in data:
+            data = {**data, "rules": [DECEMBER_SNOW, *({"name": o.get("name", ""), "effect": o.get("effect", "confetti"),
+                    "repeat": "yearly", "start": f"2000-{o.get('date')}", "year": o.get("year")}
+                    for o in data["occasions"])]}
+        return data
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _yaml_off(cls, v):
+        return "off" if v is False else v   # `mode: off` without quotes is a boolean in YAML
 
 
 class DateFilterConfig(BaseModel):

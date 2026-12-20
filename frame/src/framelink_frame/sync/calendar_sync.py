@@ -25,14 +25,19 @@ from .registry import fetch_calendar_entries
 log = logging.getLogger(__name__)
 
 
-def today_in(tz_name: str) -> date:
-    """Today's date in the configured time zone (the Pi itself usually runs on UTC)."""
+def now_in(tz_name: str) -> datetime:
+    """The local time in the configured time zone, without tzinfo (the Pi itself usually runs on UTC)."""
     try:
         tz = ZoneInfo(tz_name)
     except Exception:
         log.warning("Unknown time zone %r — using UTC", tz_name)
         tz = timezone.utc
-    return datetime.now(tz).date()
+    return datetime.now(tz).replace(tzinfo=None)
+
+
+def today_in(tz_name: str) -> date:
+    """Today's date in the configured time zone."""
+    return now_in(tz_name).date()
 
 
 def window(today: date) -> tuple[date, date]:

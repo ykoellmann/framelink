@@ -62,8 +62,13 @@ geocoding:
   language: de          # language of place names, e.g. "Rom, Italien" (en: "Rome, Italy")
 
 effects:
-  mode: "off"            # off | auto | snow | confetti | petals   (auto: occasion of the day, else snow in December)
-  occasions: []          # e.g. - {name: Wedding, date: "06-14", effect: petals, year: 1996}
+  mode: "off"            # off | auto (by the rules) | snow | confetti | petals (always)
+  rules:                 # the more exact rule wins: with a time of day, then the shorter period
+    - {effect: snow, name: December, repeat: yearly, start: "2000-12-01", end: "2000-12-31"}
+    # repeat: once | yearly (month and day count) | monthly (only the day) | weekly (days: [fri, sat])
+    # end: last day of a period, empty = one day; time_start/time_end: "18:00" / "23:00", empty = all day
+    # - {effect: petals, name: Wedding, repeat: yearly, start: "1996-06-14", year: 1996}
+    # - {effect: confetti, repeat: weekly, days: [fri], time_start: "18:00", time_end: "23:00"}
 
 calendar:
   enabled: false        # true = calendar sidebar next to the photo (25 % of the screen)

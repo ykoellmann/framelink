@@ -19,7 +19,7 @@ import yaml
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from pydantic import ValidationError
 
-from .. import ipc
+from .. import effect_rules, ipc
 from ..config import CalendarConfig, Config, FiltersConfig, EffectsConfig, ScheduleConfig, WeatherConfig, load_config, config as _startup_config
 from ..sync import calendar_sync, weather as weather_api
 from ..sync.cache import load_queue, load_metadata, cache_size_mb, images_dir, calendar_path
@@ -194,6 +194,7 @@ def api_display():
             "transition": cfg.transition.model_dump(),
             "layout": cfg.layout.model_dump(),
             "effects": cfg.effects.model_dump(),
+            "effect_now": effect_rules.active(cfg.effects, calendar_sync.now_in(cfg.calendar.timezone))[0],
         })
     body = request.get_json(force=True)
     update = {}
@@ -208,7 +209,7 @@ def api_display():
             # Validate: an unknown value written to config.yaml would stop the display service
             update["effects"] = EffectsConfig.model_validate({**cfg.effects.model_dump(), **body["effects"]})
         except (ValidationError, TypeError):
-            return jsonify({"error": "Ungültiger Effekt oder Anlass"}), 400
+            return jsonify({"error": "Ungültige Regel"}), 400
     cfg = cfg.model_copy(update=update)
     _save_config(cfg)
     return jsonify({"ok": True})

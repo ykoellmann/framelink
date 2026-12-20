@@ -1,5 +1,5 @@
 import random
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from pydantic import ValidationError
@@ -19,18 +19,62 @@ def _snow():
     return s
 
 
-def test_active_effect_by_mode_date_and_occasion():
-    december, july = date(2026, 12, 16), date(2026, 7, 16)
-    assert effects.active(EffectsConfig(), december) == (None, None)
-    assert effects.active(EffectsConfig(mode="snow"), july) == ("snow", None)
-    auto = EffectsConfig(mode="auto", occasions=[{"date": "06-14", "effect": "petals", "year": 1996},
-                                                  {"date": "12-20", "effect": "confetti"}])
-    assert effects.active(auto, december) == ("snow", None) and effects.active(auto, july) == (None, None)
-    assert effects.active(auto, date(2026, 6, 14)) == ("petals", 30)
-    assert effects.active(auto, date(2026, 12, 20)) == ("confetti", None)   # an occasion beats the season
-    assert EffectsConfig(mode=False).mode == "off"   # `mode: off` in YAML
+def at(text):
+    return datetime.fromisoformat(text)
+
+
+def test_rules_decide_which_effect_runs():
+    assert effects.active(EffectsConfig(), at("2026-12-16 12:00")) == (None, None)   # off
+    assert effects.active(EffectsConfig(mode="snow"), at("2026-07-16 12:00")) == ("snow", None)   # always
+    auto = EffectsConfig(mode="auto", rules=[
+        {"effect": "snow", "repeat": "yearly", "start": "2000-12-24", "end": "2000-01-06"},   # over New Year
+        {"effect": "petals", "repeat": "yearly", "start": "1996-06-14", "year": 1996},
+        {"effect": "confetti", "repeat": "once", "start": "2026-12-26"}])
+    assert effects.active(auto, at("2026-12-30 12:00")) == ("snow", None)
+    assert effects.active(auto, at("2027-01-06 23:59")) == ("snow", None)
+    assert effects.active(auto, at("2027-01-07 00:00")) == (None, None)
+    assert effects.active(auto, at("2026-06-14 09:00")) == ("petals", 30)
+    assert effects.active(auto, at("2026-12-26 09:00")) == ("confetti", None)   # the single day beats the period
+    assert effects.active(auto, at("2027-12-26 09:00")) == ("snow", None)        # once is once
+
+
+def test_the_default_is_snow_in_december_and_old_occasions_keep_working():
+    assert effects.active(EffectsConfig(mode="auto"), at("2026-12-16 12:00")) == ("snow", None)
+    assert effects.active(EffectsConfig(mode="auto"), at("2026-11-30 12:00")) == (None, None)
+    old = EffectsConfig(mode="auto", occasions=[{"date": "06-14", "effect": "petals", "year": 1996},
+                                                 {"date": "12-20", "effect": "confetti"}])
+    assert effects.active(old, at("2026-12-16 12:00")) == ("snow", None)
+    assert effects.active(old, at("2026-06-14 12:00")) == ("petals", 30)
+    assert effects.active(old, at("2026-12-20 12:00")) == ("confetti", None)
+
+
+def test_monthly_weekly_and_times_of_day():
+    c = EffectsConfig(mode="auto", rules=[
+        {"effect": "confetti", "repeat": "monthly", "start": "2000-01-28", "end": "2000-01-02"},   # the 28th to the 2nd
+        {"effect": "snow", "repeat": "weekly", "days": ["fri"], "time_start": "18:00", "time_end": "02:00"}])
+    assert effects.active(c, at("2026-03-30 12:00"))[0] == "confetti" and effects.active(c, at("2026-04-02 12:00"))[0] == "confetti"
+    assert effects.active(c, at("2026-04-03 12:00"))[0] is None
+    friday = effects.active(c, at("2026-12-25 19:00"))   # a Friday
+    assert friday[0] == "snow"
+    assert effects.active(c, at("2026-12-25 17:59"))[0] is None
+    assert effects.active(c, at("2026-12-26 01:59"))[0] == "snow"   # after midnight still Friday's evening
+    assert effects.active(c, at("2026-12-26 02:00"))[0] is None
+    both = EffectsConfig(mode="auto", rules=[
+        {"effect": "confetti", "repeat": "once", "start": "2026-12-25"},
+        {"effect": "snow", "repeat": "once", "start": "2026-12-20", "end": "2026-12-31", "time_start": "18:00", "time_end": "22:00"}])
+    assert effects.active(both, at("2026-12-25 19:00"))[0] == "snow"      # with a time of day beats all day
+    assert effects.active(both, at("2026-12-25 12:00"))[0] == "confetti"
+
+
+@pytest.mark.parametrize("rule", [
+    {"start": "2026-02-30"}, {"start": "14.06."}, {"repeat": "once"},                      # no real date, no date
+    {"repeat": "once", "start": "2026-12-26", "end": "2026-12-25"},                         # ends before it starts
+    {"repeat": "weekly"}, {"repeat": "weekly", "days": ["fri"], "time_start": "18:00"},    # no days, half a time
+    {"start": "2026-12-24", "effect": "rain"}])
+def test_invalid_rules_are_refused(rule):
     with pytest.raises(ValidationError):
-        EffectsConfig(occasions=[{"date": "14.06."}])
+        EffectsConfig(rules=[rule])
+    assert EffectsConfig(mode=False).mode == "off"   # `mode: off` in YAML
 
 
 def test_a_full_cap_sinks_slowly_and_never_exceeds_its_maximum():
