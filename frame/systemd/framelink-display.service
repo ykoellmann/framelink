@@ -1,9 +1,8 @@
 [Unit]
 Description=Framelink display service (pygame framebuffer)
 After=local-fs.target
-# Restart if it crashes — display should always be running
-StartLimitIntervalSec=60
-StartLimitBurst=5
+# Keep trying forever: without a TV on HDMI at boot the service fails until one shows up
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -15,7 +14,7 @@ Environment=SDL_VIDEODRIVER=kmsdrm
 Environment=SDL_FBDEV=/dev/fb0
 ExecStart=/opt/framelink/venv/bin/framelink-display
 Restart=on-failure
-RestartSec=5s
+RestartSec=10s
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=framelink-display
