@@ -104,3 +104,7 @@ def test_delete_upstream_failure_is_502_and_keeps_selection(client):
 def test_reload_calendar_is_an_allowed_remote_command(client):
     assert client.post("/api/remote/reload-calendar").get_json()["ok"]
     assert client.post("/api/remote/rm-rf").status_code == 400
+
+
+def test_show_is_an_allowed_remote_command(client):
+    assert client.post("/api/remote/show").get_json()["ok"]

@@ -102,7 +102,7 @@ def api_status():
 
 @app.route("/api/remote/<cmd>", methods=["POST"])
 def api_remote(cmd: str):
-    allowed = {"next", "pause", "reload-queue", "reload-calendar"}
+    allowed = {"next", "pause", "show", "reload-queue", "reload-calendar"}
     if cmd not in allowed:
         return jsonify({"error": "unknown command"}), 400
     _write_cmd(cmd)

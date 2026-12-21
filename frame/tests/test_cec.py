@@ -48,3 +48,17 @@ def test_no_tv_on_the_bus_falls_back(cec):
 def test_no_adapter_falls_back(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "_CEC_DEV", str(tmp_path / "missing"))
     assert not main._cec_power(True)
+
+
+def test_the_frame_announces_itself_as_frame(cec):
+    main._cec_power(True)
+    assert cec.list[0][-2:] == ["--osd-name", "Frame"]
+
+
+@pytest.mark.parametrize("active, windowed, switches", [(True, False, True), (False, False, False), (True, True, False)])
+def test_show_takes_the_input_back_only_while_the_frame_should_be_on(active, windowed, switches):
+    from types import SimpleNamespace
+    calls = []
+    fake = SimpleNamespace(_windowed=windowed, is_active_now=lambda: active, screen_on=lambda: calls.append("on"))
+    assert main.DisplayService.handle_cmd(fake, "show") is False
+    assert bool(calls) == switches

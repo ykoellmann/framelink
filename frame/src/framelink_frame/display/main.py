@@ -60,7 +60,7 @@ def _cec_power(on: bool) -> bool:
         return False
     try:
         # Claims a logical address (lost on every reboot) and reports which HDMI port we are on
-        match = re.search(r"Physical Address\s*:\s*([0-9a-f](?:\.[0-9a-f]){3})", _cec_ctl("--playback"))
+        match = re.search(r"Physical Address\s*:\s*([0-9a-f](?:\.[0-9a-f]){3})", _cec_ctl("--playback", "--osd-name", "Frame"))
         if not match or match.group(1) == "f.f.f.f":
             return False
         source = ("--skip-info", "--to", "15", "--active-source", f"phys-addr={match.group(1)}")
@@ -502,6 +502,10 @@ class DisplayService:
         if cmd == "next":
             self.advance_slot()
             return True
+        if cmd == "show":   # e.g. after watching TV: take the input back (only while the frame should be on)
+            if not self._windowed and self.is_active_now():
+                self.screen_on()
+            return False
         if cmd == "pause":
             self.paused = not self.paused
             log.info("Paused: %s", self.paused)
