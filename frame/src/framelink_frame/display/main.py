@@ -21,6 +21,7 @@ import re
 import random
 import signal
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -67,6 +68,7 @@ def _cec_power(on: bool) -> bool:
         if on:
             _cec_ctl("--skip-info", "--to", "0", "--image-view-on")
             _cec_ctl(*source)   # make the TV switch to our input
+            threading.Thread(target=_claim_once_awake, args=(source,), daemon=True).start()
         else:
             _cec_ctl(*source)   # some TVs ignore standby from a device that is not the active source
             time.sleep(3)
@@ -75,6 +77,49 @@ def _cec_power(on: bool) -> bool:
     except Exception as e:
         log.warning("CEC %s failed: %s", "on" if on else "off", e)
         return False
+
+
+def _claim_once_awake(source: tuple[str, ...]) -> None:
+    """A TV that is still starting up drops the input request: repeat it once the TV says it is on."""
+    try:
+        for _ in range(15):
+            time.sleep(2)
+            if _tv_power() == "on":
+                for delay in (2, 5):
+                    time.sleep(delay)
+                    _cec_ctl(*source)
+                return
+    except Exception as e:
+        log.warning("CEC input switch failed: %s", e)
+
+
+def _tv_power() -> str | None:
+    """"on" or "standby" as the TV reports it over CEC, None if it does not say."""
+    try:
+        out = _cec_ctl("--skip-info", "--to", "0", "--give-device-power-status")
+    except Exception:
+        return None
+    match = re.search(r"pwr-state:\s*(on|standby|to-standby)\b", out)
+    return match and ("on" if match.group(1) == "on" else "standby")
+
+
+class OffButton:
+    """The remote's off button brings the frame back; pressed again right after that, the TV stays off."""
+
+    def __init__(self) -> None:
+        self.last: str | None = None
+        self.woke_at = float("-inf")
+
+    def wake(self, state: str | None, now: float) -> bool:
+        """Feed the TV's power state; True when the TV should be woken."""
+        if state is None or state == self.last:
+            return False
+        log.info("TV reports power: %s", state)
+        switched_off, self.last = self.last == "on" and state == "standby", state
+        if not switched_off or now - self.woke_at < 60:
+            return False
+        self.woke_at = now
+        return True
 
 
 def _kscreen_outputs() -> list[tuple[str, int, int]]:
@@ -561,6 +606,22 @@ class DisplayService:
         elif _run_cmd(["xset", "dpms", "force", "on"]):
             log.info("Display on (xset dpms)")
 
+    def watch_off_button(self) -> None:
+        """Own thread: a CEC question takes a moment, the picture must not stutter for it."""
+        button = OffButton()
+        while self.running:
+            time.sleep(3)
+            if not (self.config.schedule.return_after_tv_off and self.is_active_now()):
+                button.last = None   # our own standby at the end of a period is not the remote
+                continue
+            state = _tv_power()
+            # asked again: the period may have ended while the TV answered
+            if self.is_active_now() and button.wake(state, time.monotonic()):
+                log.info("TV switched off by hand, bringing the frame back")
+                time.sleep(3)   # some TVs ignore a wake-up right after standby
+                if self.is_active_now():
+                    _cec_power(True)
+
     def is_active_now(self) -> bool:
         from datetime import datetime
         return is_active(self.config.schedule.active_periods, datetime.now())
@@ -580,6 +641,9 @@ class DisplayService:
         last_advance = 0.0
         last_cmd_poll = 0.0
         force_render = True
+
+        if not self._windowed and os.path.exists(_CEC_DEV):
+            threading.Thread(target=self.watch_off_button, daemon=True).start()
 
         while self.running:
             now = time.monotonic()

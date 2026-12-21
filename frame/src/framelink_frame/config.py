@@ -78,6 +78,8 @@ class ScheduleConfig(BaseModel):
     active_periods: list[ActivePeriod] = Field(
         default_factory=lambda: [ActivePeriod()]
     )
+    # Within a period, switching the TV off with its remote brings the frame back (HDMI-CEC)
+    return_after_tv_off: bool = False
 
 
 def _iso_date(v: str | None) -> str | None:

@@ -60,3 +60,12 @@ def test_effect_rules_are_saved_read_back_and_bad_ones_refused(cfg_file):
     before = cfg_file.read_text()
     bad = client.post("/api/config/display", json={"effects": {"rules": [{"repeat": "once", "start": "2026-02-30"}]}})
     assert bad.status_code == 400 and cfg_file.read_text() == before
+
+
+def test_off_button_setting_is_saved_without_losing_the_periods(cfg_file):
+    assert not load_config(cfg_file).schedule.return_after_tv_off   # nobody's TV turns itself on unasked
+    client = webui.app.test_client()
+    assert client.post("/api/config/schedule", json={"return_after_tv_off": True}).get_json() == {"ok": True}
+    saved = load_config(cfg_file).schedule
+    assert saved.return_after_tv_off and saved.active_periods[0].end == "22:00"
+    assert client.get("/api/config/schedule").get_json()["return_after_tv_off"] is True

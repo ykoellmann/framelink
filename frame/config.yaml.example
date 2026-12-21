@@ -35,6 +35,9 @@ schedule:
     - start: "08:00"
       end: "22:00"
       # days: [mon, tue, wed, thu, fri, sat, sun]   # default: every day
+  # within these times, switching the TV off with its remote brings the frame back (HDMI-CEC);
+  # pressed again once the frame is back, the TV stays off
+  return_after_tv_off: false
 
 filters:
   date_range:

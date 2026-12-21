@@ -528,6 +528,14 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
         </button>
       </div>
     </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div><div class="row-label">Aus-Taste holt den Rahmen zurück</div><div class="row-sub">Für die TV-Fernbedienung, in den Zeiten oben. Nochmal drücken, sobald der Rahmen wieder da ist, schaltet wirklich aus.</div></div>
+          <label class="toggle"><input type="checkbox" id="returnAfterOff" onchange="saveReturnAfterOff()"><span class="toggle-track"></span></label>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Effekte ───────────────────────────────────────────────────────────── -->
@@ -751,6 +759,8 @@ const EN = {
  "Fernbedienung": "Remote",
  "Nächstes": "Next",
  "Rahmen anzeigen": "Show frame",
+ "Aus-Taste holt den Rahmen zurück": "Off button brings back the frame",
+ "Für die TV-Fernbedienung, in den Zeiten oben. Nochmal drücken, sobald der Rahmen wieder da ist, schaltet wirklich aus.": "For the TV remote, within the times above. Press it again once the frame is back to really switch off.",
  "Rahmen wird angezeigt": "Switching to the frame",
  "Pause": "Pause",
  "Dieses Foto nicht mehr zeigen": "Stop showing this photo",
@@ -1341,7 +1351,14 @@ async function loadSchedule() {
   if (_saveTimer) return;   // keep edits that are about to be saved
   const s = await api("/api/config/schedule");
   _periods = s.active_periods;
+  document.getElementById("returnAfterOff").checked = s.return_after_tv_off;
   renderPeriods();
+}
+
+async function saveReturnAfterOff() {
+  const on = document.getElementById("returnAfterOff").checked;
+  const r = await api("/api/config/schedule", { method: "POST", body: JSON.stringify({ return_after_tv_off: on }) });
+  toast(r.ok ? t("Zeitplan gespeichert") : t("Speichern fehlgeschlagen"));
 }
 
 function renderPeriods() {

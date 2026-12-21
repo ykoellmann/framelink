@@ -20,6 +20,7 @@ def cec(monkeypatch, tmp_path):
         return subprocess.CompletedProcess(args, 0, stdout=f"\tPhysical Address           : {address['value']}\n")
 
     monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(main, "_claim_once_awake", lambda source: None)   # tested on its own
     calls_obj = type("Calls", (), {"list": calls, "address": address})
     return calls_obj
 
@@ -62,3 +63,39 @@ def test_show_takes_the_input_back_only_while_the_frame_should_be_on(active, win
     fake = SimpleNamespace(_windowed=windowed, is_active_now=lambda: active, screen_on=lambda: calls.append("on"))
     assert main.DisplayService.handle_cmd(fake, "show") is False
     assert bool(calls) == switches
+
+
+def _feed(button, *states):
+    return [button.wake(state, at) for at, state in states]
+
+
+def test_off_button_brings_the_frame_back_once():
+    button = main.OffButton()
+    assert _feed(button, (0, "on"), (3, "standby"), (6, "standby"), (9, None)) == [False, True, False, False]
+
+
+def test_off_pressed_again_right_after_stays_off_but_works_later():
+    button = main.OffButton()
+    assert _feed(button, (0, "on"), (3, "standby"), (9, "on"), (20, "standby")) == [False, True, False, False]
+    assert _feed(button, (200, "on"), (203, "standby")) == [False, True]
+
+
+def test_a_tv_that_is_off_from_the_start_is_left_alone():
+    assert _feed(main.OffButton(), (0, "standby"), (3, "standby")) == [False, False]
+
+
+@pytest.mark.parametrize("answer, state", [("on (0x00)", "on"), ("standby (0x01)", "standby"),
+                                           ("to-standby (0x03)", "standby"), ("to-on (0x02)", None)])
+def test_tv_power_is_read_from_the_cec_answer(monkeypatch, answer, state):
+    monkeypatch.setattr(main, "_cec_ctl", lambda *a: f"    REPORT_POWER_STATUS (0x90):\n\tpwr-state: {answer}\n")
+    assert main._tv_power() == state
+
+
+@pytest.mark.parametrize("states, claims", [([None, "standby", "on"], 2), (["standby"] * 15, 0)])
+def test_input_is_asked_for_again_once_the_tv_is_awake(monkeypatch, states, claims):
+    answers, sent = iter(states), []
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+    monkeypatch.setattr(main, "_tv_power", lambda: next(answers))
+    monkeypatch.setattr(main, "_cec_ctl", lambda *a: sent.append(a))
+    main._claim_once_awake(("--active-source",))
+    assert sent == [("--active-source",)] * claims

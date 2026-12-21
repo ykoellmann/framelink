@@ -52,6 +52,7 @@ A self-hosted photo frame for a Raspberry Pi: your family's iCloud Shared Albums
 **Running it**
 - A web UI for your phone (installable as an app, German or English): next photo, pause, hide a photo, albums, schedule, calendars, weather, style and language
 - Turns the TV off outside the hours you set (HDMI-CEC)
+- Optional: after watching TV, the remote's off button brings the frame back (press it again to really switch off)
 - One command to install on the Pi, `framelink-update` to update, the registry as a Docker image
 - The demo calendars and photos in these screenshots are made up; the photos are public domain, see [docs/screenshots](docs/screenshots/README.md)
 
