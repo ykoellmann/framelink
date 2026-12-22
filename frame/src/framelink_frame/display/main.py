@@ -108,7 +108,18 @@ class OffButton:
 
     def __init__(self) -> None:
         self.last: str | None = None
+        self.pressed_at = float("-inf")
         self.woke_at = float("-inf")
+
+    def standby(self, now: float) -> bool:
+        """The TV announced standby: True when it should be woken."""
+        if now - self.pressed_at < 15:   # one press, seen twice (power state and broadcast)
+            return False
+        self.pressed_at = now
+        if now - self.woke_at < 60:
+            return False
+        self.woke_at = now
+        return True
 
     def wake(self, state: str | None, now: float) -> bool:
         """Feed the TV's power state; True when the TV should be woken."""
@@ -116,10 +127,24 @@ class OffButton:
             return False
         log.info("TV reports power: %s", state)
         switched_off, self.last = self.last == "on" and state == "standby", state
-        if not switched_off or now - self.woke_at < 60:
-            return False
-        self.woke_at = now
-        return True
+        return switched_off and self.standby(now)
+
+
+def _listen_for_standby(seen: threading.Event) -> None:
+    """A Samsung Frame goes to art mode and keeps reporting "on", but it broadcasts STANDBY when its off button is pressed."""
+    import subprocess
+    while True:
+        try:
+            # stdbuf: cec-ctl would hold back its output when it is not a terminal
+            proc = subprocess.Popen(["stdbuf", "-oL", "cec-ctl", "-d", _CEC_DEV, "--skip-info", "--wait-for-msgs"],
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            for line in proc.stdout:
+                if "Received" in line and "STANDBY (0x36)" in line:
+                    log.info("TV announced standby")
+                    seen.set()
+        except Exception as e:
+            log.warning("CEC listener failed: %s", e)
+        time.sleep(10)
 
 
 def _kscreen_outputs() -> list[tuple[str, int, int]]:
@@ -239,6 +264,7 @@ class DisplayService:
         self.paused = False
         self.running = True
         self.screen_is_on = None       # unknown: switch the TV to whatever the schedule says
+        self.standby_seen = threading.Event()   # set by the CEC listener when the TV announces standby
         self.current_surface = None    # what is on screen (base + clock pill)
         self.base_surface = None       # the rendered slot without the clock, redrawn once a minute
         self.base_pane = None          # width of its photo area next to the calendar (None = whole screen)
@@ -610,13 +636,15 @@ class DisplayService:
         """Own thread: a CEC question takes a moment, the picture must not stutter for it."""
         button = OffButton()
         while self.running:
-            time.sleep(3)
+            heard = self.standby_seen.wait(3)   # returns early when the TV announces standby
+            self.standby_seen.clear()
             if not (self.config.schedule.return_after_tv_off and self.is_active_now()):
                 button.last = None   # our own standby at the end of a period is not the remote
                 continue
             state = _tv_power()
+            now = time.monotonic()
             # asked again: the period may have ended while the TV answered
-            if self.is_active_now() and button.wake(state, time.monotonic()):
+            if self.is_active_now() and (button.wake(state, now) or (heard and button.standby(now))):
                 log.info("TV switched off by hand, bringing the frame back")
                 time.sleep(3)   # some TVs ignore a wake-up right after standby
                 if self.is_active_now():
@@ -644,6 +672,7 @@ class DisplayService:
 
         if not self._windowed and os.path.exists(_CEC_DEV):
             threading.Thread(target=self.watch_off_button, daemon=True).start()
+            threading.Thread(target=_listen_for_standby, args=(self.standby_seen,), daemon=True).start()
 
         while self.running:
             now = time.monotonic()

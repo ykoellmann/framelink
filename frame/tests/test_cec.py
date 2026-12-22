@@ -99,3 +99,19 @@ def test_input_is_asked_for_again_once_the_tv_is_awake(monkeypatch, states, clai
     monkeypatch.setattr(main, "_cec_ctl", lambda *a: sent.append(a))
     main._claim_once_awake(("--active-source",))
     assert sent == [("--active-source",)] * claims
+
+
+def test_a_standby_broadcast_wakes_a_tv_that_keeps_saying_on():
+    button = main.OffButton()
+    assert button.wake("on", 0) is False and button.standby(5) is True
+
+
+def test_one_press_seen_as_broadcast_and_power_state_wakes_once():
+    button = main.OffButton()
+    button.wake("on", 0)
+    assert [button.standby(5), button.wake("standby", 7)] == [True, False]
+
+
+def test_a_second_broadcast_right_after_the_frame_is_back_stays_off():
+    button = main.OffButton()
+    assert [button.standby(5), button.standby(25), button.standby(100)] == [True, False, True]

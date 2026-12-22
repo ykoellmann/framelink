@@ -31,6 +31,7 @@ from . import db
 from .cache import (analysis_path, atomic_write_text, cache_size_mb, evict_stale_images, image_path,
                     is_downloaded, load_queue, save_queue)
 from .icloud import fetch_album_photos, resolve_download_urls
+from .trim import trim_black_bars
 from .queue import build_queue, active_guids, needed_cache_size
 from .registry import fetch_albums, fetch_photo_analysis
 
@@ -55,6 +56,11 @@ def _download_photo(guid: str, url: str) -> bool:
             with dest.open("wb") as fh:
                 for chunk in resp.iter_bytes(chunk_size=65536):
                     fh.write(chunk)
+        try:
+            if trim_black_bars(dest):
+                log.info("Cut black bars off %s", guid)
+        except Exception:   # the photo is fine as it is
+            log.warning("Could not check %s for black bars", guid, exc_info=True)
         return True
     except Exception:
         log.exception("Download failed for guid=%s", guid)

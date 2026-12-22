@@ -95,6 +95,21 @@ def location(asset_fields: dict) -> tuple[float, float] | None:
 
 
 def download_url(master_fields: dict) -> str | None:
-    """URL of the medium JPEG (about 1536 px on the long side, plenty for a 1080p screen)."""
-    url = ((value(master_fields, "resJPEGMedRes") or {}).get("downloadURL"))
-    return url.replace("${f}", "public.jpeg") if url else None
+    """URL of the medium JPEG (about 1536 px on the long side, plenty for a 1080p screen).
+    A photo that already is a JPEG gets no medium version, its original is used instead."""
+    for res in ("resJPEGMedRes", "resOriginalRes"):
+        if res == "resOriginalRes" and value(master_fields, "itemType") != "public.jpeg":
+            continue
+        url = (value(master_fields, res) or {}).get("downloadURL")
+        if url:
+            return url.replace("${f}", "public.jpeg")
+    return None
+
+
+def size(master_fields: dict) -> tuple[int, int]:
+    """Width and height of the picture download_url() points to."""
+    for prefix in ("resJPEGMed", "resOriginal"):
+        w, h = value(master_fields, prefix + "Width"), value(master_fields, prefix + "Height")
+        if w and h:
+            return int(w), int(h)
+    return 0, 0

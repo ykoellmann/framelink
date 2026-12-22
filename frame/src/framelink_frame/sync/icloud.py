@@ -280,9 +280,11 @@ def _fetch_cloudkit_photos(
         item_type = cloudkit.value(master, "itemType") or ""
         if (cloudkit.value(asset, "duration") or 0) > 0 or "movie" in item_type or "mpeg-4" in item_type:
             continue  # only still images
-        width = cloudkit.value(master, "resJPEGMedWidth") or 0
-        height = cloudkit.value(master, "resJPEGMedHeight") or 0
+        width, height = cloudkit.size(master)
         if not width or not height or not cloudkit.download_url(master):
+            continue
+        # shortcut: an original is shown as it is, so one that needs turning is skipped (the medium version is turned already)
+        if not cloudkit.value(master, "resJPEGMedWidth") and (cloudkit.value(asset, "orientation") or 1) != 1:
             continue
         date_ms = cloudkit.value(asset, "assetDate")
         loc = cloudkit.location(asset)

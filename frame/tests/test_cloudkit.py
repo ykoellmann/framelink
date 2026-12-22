@@ -51,6 +51,17 @@ def _photo(name, *, w=1536, h=2048, item="public.heic", duration=0, loc=(41.9, 1
     return [master, asset]
 
 
+def _original_jpeg(name, *, w=1600, h=1200, orientation=1, item="public.jpeg"):
+    """A JPEG photo: iCloud makes no medium version of it, only thumbnail and original."""
+    master, asset = _photo(name, item=item)
+    for k in ("resJPEGMedWidth", "resJPEGMedHeight", "resJPEGMedRes"):
+        del master["fields"][k]
+    master["fields"].update({"resOriginalWidth": _f(w), "resOriginalHeight": _f(h),
+                             "resOriginalRes": _f({"downloadURL": f"https://cvws.example/O/{name}/${{f}}?o=1"})})
+    asset["fields"]["orientation"] = _f(orientation)
+    return [master, asset]
+
+
 def _mock(*pages):
     respx.post(RESOLVE).mock(return_value=httpx.Response(200, json=_resolve()))
     return respx.post(QUERY).mock(side_effect=[httpx.Response(200, json=p) for p in pages])
@@ -131,3 +142,28 @@ def test_token_kinds():
 def test_invalid_locations_are_ignored(lat, lon):
     assert cloudkit.location({"locationEnc": _f(_loc(lat, lon))}) is None
     assert cloudkit.location({}) is None
+
+
+@respx.mock
+def test_a_jpeg_photo_without_medium_version_is_shown_from_its_original():
+    _mock({"records": _original_jpeg("Jp") + _photo("He")})
+
+    photos = {p.guid: p for p in icloud.fetch_album_photos(TOKEN, None, None, None)}
+
+    assert (photos["ck-Jp"].width, photos["ck-Jp"].height) == (1600, 1200)
+    assert (photos["ck-He"].width, photos["ck-He"].height) == (1536, 2048)   # medium version still wins
+
+
+@respx.mock
+def test_original_download_url_is_resolved_like_the_medium_one():
+    _mock({"records": _original_jpeg("Jp")}, {"records": _original_jpeg("Jp")})
+    photos = icloud.fetch_album_photos(TOKEN, None, None, None)
+    urls = icloud.resolve_download_urls(TOKEN, photos)
+    assert urls == {"ck-Jp": "https://cvws.example/O/Jp/public.jpeg?o=1"}
+
+
+@respx.mock
+@pytest.mark.parametrize("record", [_original_jpeg("Rot", orientation=6), _original_jpeg("Heic", item="public.heic")])
+def test_originals_that_cannot_be_shown_as_they_are_stay_out(record):
+    _mock({"records": record})
+    assert icloud.fetch_album_photos(TOKEN, None, None, None) == []

@@ -12,5 +12,5 @@ StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=framelink-sync
 
-# Give it up to 5 minutes — slow iCloud + many photos can take a while
-TimeoutStartSec=300
+# Give it up to 15 minutes: a new album can bring a hundred photos to download at once
+TimeoutStartSec=900
