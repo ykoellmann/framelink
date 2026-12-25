@@ -20,7 +20,8 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 from pydantic import ValidationError
 
 from .. import effect_rules, ipc
-from ..config import CalendarConfig, Config, FiltersConfig, EffectsConfig, ScheduleConfig, WeatherConfig, load_config, config as _startup_config
+from ..presence import anyone_home
+from ..config import CalendarConfig, Config, FiltersConfig, EffectsConfig, PresenceConfig, ScheduleConfig, WeatherConfig, load_config, config as _startup_config
 from ..sync import calendar_sync, weather as weather_api
 from ..sync.cache import load_queue, load_metadata, cache_size_mb, images_dir, calendar_path
 from ..sync.registry import list_calendar_sources
@@ -231,6 +232,26 @@ def api_schedule():
     cfg = cfg.model_copy(update={"schedule": updated})
     _save_config(cfg)
     return jsonify({"ok": True})
+
+
+# ─── API: Config — Presence ───────────────────────────────────────────────────
+
+@app.route("/api/config/presence", methods=["GET", "POST"])
+def api_presence():
+    cfg = _current_config()
+    old = cfg.presence
+    if request.method == "GET":
+        return jsonify({**old.model_dump(exclude={"password"}), "password_set": bool(old.password)})
+    body = request.get_json(force=True)
+    try:
+        update = {k: body[k] for k in ("enabled", "router", "user", "macs") if k in body}
+        # The stored password is only kept for the router it was typed for
+        keep = old.password if update.get("router", old.router) == old.router else ""
+        new = PresenceConfig.model_validate({**old.model_dump(), **update, "password": body.get("password") or keep})
+    except (ValidationError, TypeError, AttributeError):
+        return jsonify({"error": "Ungültige Adresse"}), 400
+    _save_config(cfg.model_copy(update={"presence": new}))
+    return jsonify({"ok": True, "home": anyone_home(new) if new.enabled else None})
 
 
 # ─── API: Config — Filters ────────────────────────────────────────────────────

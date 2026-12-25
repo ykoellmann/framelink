@@ -82,6 +82,21 @@ class ScheduleConfig(BaseModel):
     return_after_tv_off: bool = False
 
 
+class PresenceConfig(BaseModel):
+    """Screen off while none of these phones is in the router's WLAN (FritzBox, TR-064). The schedule stays the limit."""
+    enabled: bool = False
+    router: str = Field("fritz.box", pattern=r"^[A-Za-z0-9.-]+$")
+    user: str = ""
+    password: str = ""
+    macs: list[Annotated[str, Field(pattern=r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")]] = Field(default_factory=list)
+    away_minutes: int = Field(15, ge=1)
+
+    @field_validator("macs", mode="before")
+    @classmethod
+    def _normalise(cls, v):
+        return [str(m).strip().upper().replace("-", ":") for m in v if str(m).strip()] if isinstance(v, list) else v
+
+
 def _iso_date(v: str | None) -> str | None:
     if v:
         date.fromisoformat(v)   # a pattern alone lets 2026-02-30 through
@@ -217,6 +232,7 @@ class Config(BaseModel):
     geocoding: GeocodingConfig = Field(default_factory=GeocodingConfig)
     calendar: CalendarConfig = Field(default_factory=CalendarConfig)
     weather: WeatherConfig = Field(default_factory=WeatherConfig)
+    presence: PresenceConfig = Field(default_factory=PresenceConfig)
 
     @model_validator(mode="after")
     def compute_sync_interval(self) -> "Config":

@@ -229,7 +229,7 @@ main {
 .field { margin-bottom: 16px; }
 .field:last-child { margin-bottom: 0; }
 .field label { display: block; font-size: .72rem; font-weight: 700; color: var(--text-3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .07em; }
-select, input[type="number"], input[type="time"], input[type="date"], input[type="text"], input[type="url"] {
+select, input[type="number"], input[type="time"], input[type="date"], input[type="text"], input[type="url"], input[type="password"], textarea {
   width: 100%; background: var(--bg-sunken); color: var(--text);
   border: 1.5px solid transparent; border-radius: var(--radius-sm);
   padding: 10px 12px; font-family: inherit; font-size: .92rem; appearance: none; -webkit-appearance: none;
@@ -534,6 +534,23 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
           <div><div class="row-label">Aus-Taste holt den Rahmen zurück</div><div class="row-sub">Für die TV-Fernbedienung, in den Zeiten oben. Nochmal drücken, sobald der Rahmen wieder da ist, schaltet wirklich aus.</div></div>
           <label class="toggle"><input type="checkbox" id="returnAfterOff" onchange="saveReturnAfterOff()"><span class="toggle-track"></span></label>
         </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="row">
+          <div><div class="row-label">Aus, wenn niemand zu Hause ist</div><div class="row-sub">Fragt eine FritzBox, ob eines der Handys im WLAN ist. Nach 15 Minuten ohne Handy geht der Rahmen aus, innerhalb der Zeiten oben. Antwortet die FritzBox nicht, gilt nur der Zeitplan.</div></div>
+          <label class="toggle"><input type="checkbox" id="presenceOn"><span class="toggle-track"></span></label>
+        </div>
+        <label class="row-sub" for="presenceRouter">Adresse der FritzBox</label>
+        <input type="text" id="presenceRouter" autocapitalize="off" autocorrect="off">
+        <label class="row-sub" for="presenceUser">FritzBox-Benutzer</label>
+        <input type="text" id="presenceUser" autocapitalize="off" autocorrect="off" autocomplete="off">
+        <label class="row-sub" for="presencePassword">Passwort</label>
+        <input type="password" id="presencePassword" autocomplete="new-password">
+        <label class="row-sub" for="presenceMacs">MAC-Adressen der Handys, eine pro Zeile</label>
+        <textarea id="presenceMacs" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+        <button class="btn btn-primary btn-block" onclick="savePresence()">Speichern und prüfen</button>
       </div>
     </div>
   </section>
@@ -902,6 +919,16 @@ const EN = {
  "Bilder mit Menschen": "Photos with people",
  "Anteil innerhalb jedes Albums, in dem Menschen vorkommen. Alben ohne Menschen (z. B. Katzen) bleiben, wie sie sind. Die Erkennung läuft auf dem Registry-Server und braucht nach dem Hinzufügen eines Albums einen Moment.": "Share within each album of photos that show people. Albums without people (e.g. cats) stay as they are. The detection runs on the registry server and takes a moment after you add an album.",
  "aus": "off",
+ "Aus, wenn niemand zu Hause ist": "Off while nobody is home",
+ "Fragt eine FritzBox, ob eines der Handys im WLAN ist. Nach 15 Minuten ohne Handy geht der Rahmen aus, innerhalb der Zeiten oben. Antwortet die FritzBox nicht, gilt nur der Zeitplan.": "Asks a FritzBox whether one of the phones is in the Wi-Fi. After 15 minutes without a phone the frame switches off, within the times above. If the FritzBox does not answer, only the schedule counts.",
+ "Adresse der FritzBox": "FritzBox address",
+ "FritzBox-Benutzer": "FritzBox user",
+ "Passwort": "Password",
+ "MAC-Adressen der Handys, eine pro Zeile": "MAC addresses of the phones, one per line",
+ "Speichern und prüfen": "Save and check",
+ "Gespeichert: jemand ist zu Hause": "Saved: someone is home",
+ "Gespeichert: kein Handy im WLAN": "Saved: no phone in the Wi-Fi",
+ "Gespeichert, aber die FritzBox antwortet nicht richtig": "Saved, but the FritzBox does not answer properly",
  "Speichern fehlgeschlagen": "Saving failed",
  "Gespeichert, wird angewendet …": "Saved, applying …",
  "Zusammen {sum} %: wird anteilig auf 100 % verteilt.": "Together {sum} %: scaled down proportionally to 100 %.",
@@ -1353,6 +1380,23 @@ async function loadSchedule() {
   _periods = s.active_periods;
   document.getElementById("returnAfterOff").checked = s.return_after_tv_off;
   renderPeriods();
+  const p = await api("/api/config/presence");
+  document.getElementById("presenceOn").checked = p.enabled;
+  document.getElementById("presenceRouter").value = p.router;
+  document.getElementById("presenceUser").value = p.user;
+  document.getElementById("presencePassword").placeholder = p.password_set ? "••••••••" : "";
+  document.getElementById("presenceMacs").value = p.macs.join("\n");
+}
+
+async function savePresence() {
+  const val = id => document.getElementById(id).value.trim();
+  const r = await api("/api/config/presence", { method: "POST", body: JSON.stringify({
+    enabled: document.getElementById("presenceOn").checked, router: val("presenceRouter"), user: val("presenceUser"),
+    password: document.getElementById("presencePassword").value, macs: val("presenceMacs").split(/[\s,;]+/).filter(Boolean) }) });
+  if (!r.ok) return toast(t("Speichern fehlgeschlagen"));
+  document.getElementById("presencePassword").value = "";
+  const on = document.getElementById("presenceOn").checked;
+  toast(t(!on ? "Gespeichert" : r.home === true ? "Gespeichert: jemand ist zu Hause" : r.home === false ? "Gespeichert: kein Handy im WLAN" : "Gespeichert, aber die FritzBox antwortet nicht richtig"));
 }
 
 async function saveReturnAfterOff() {

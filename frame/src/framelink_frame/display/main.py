@@ -27,6 +27,7 @@ from pathlib import Path
 
 from .. import i18n, ipc
 from ..config import WEEKDAYS
+from ..presence import Presence
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +66,8 @@ def _cec_power(on: bool) -> bool:
         if not match or match.group(1) == "f.f.f.f":
             return False
         source = ("--skip-info", "--to", "15", "--active-source", f"phys-addr={match.group(1)}")
+        global _our_input, _tv_input
+        _our_input, _tv_input = match.group(1), None
         if on:
             _cec_ctl("--skip-info", "--to", "0", "--image-view-on")
             _cec_ctl(*source)   # make the TV switch to our input
@@ -77,6 +80,23 @@ def _cec_power(on: bool) -> bool:
     except Exception as e:
         log.warning("CEC %s failed: %s", "on" if on else "off", e)
         return False
+
+
+_our_input: str | None = None   # our HDMI address, from the last time we took the input
+_tv_input: str | None = None    # the last input switch heard on the bus since then
+
+
+def _note_input(line: str) -> None:
+    """Remember where the TV says it switched to (Active Source, Set Stream Path, Routing Change)."""
+    global _tv_input
+    match = re.match(r"\s*(?:new-)?phys-addr: ([0-9a-f](?:\.[0-9a-f]){3})", line)
+    if match:
+        _tv_input = match.group(1)
+
+
+def _frame_on_tv() -> bool:
+    # shortcut: relies on the TV announcing input switches; verify per TV model
+    return _tv_power() == "on" and _tv_input in (None, _our_input)
 
 
 def _claim_once_awake(source: tuple[str, ...]) -> None:
@@ -139,6 +159,7 @@ def _listen_for_standby(seen: threading.Event) -> None:
             proc = subprocess.Popen(["stdbuf", "-oL", "cec-ctl", "-d", _CEC_DEV, "--skip-info", "--wait-for-msgs"],
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             for line in proc.stdout:
+                _note_input(line)
                 if "Received" in line and "STANDBY (0x36)" in line:
                     log.info("TV announced standby")
                     seen.set()
@@ -264,6 +285,8 @@ class DisplayService:
         self.paused = False
         self.running = True
         self.screen_is_on = None       # unknown: switch the TV to whatever the schedule says
+        self.presence = Presence()
+        self.off_for_absence = False
         self.standby_seen = threading.Event()   # set by the CEC listener when the TV announces standby
         self.current_surface = None    # what is on screen (base + clock pill)
         self.base_surface = None       # the rendered slot without the clock, redrawn once a minute
@@ -603,10 +626,14 @@ class DisplayService:
     def show_black(self) -> None:
         self.screen.black()
 
-    def screen_off(self) -> None:
+    def screen_off(self, only_if_showing: bool = False) -> None:
         # Always blank the window first: it is also the fallback when nothing can power the screen off (containers)
         self.show_black()
         if self._windowed:
+            return
+        # Standby takes the input first: that would end the programme of someone watching TV
+        if only_if_showing and not _frame_on_tv():
+            log.info("TV shows something else or is off — leaving it alone")
             return
         # CEC first: under KMS vcgencmd reports success without doing anything
         if _cec_power(False):
@@ -651,8 +678,21 @@ class DisplayService:
                     _cec_power(True)
 
     def is_active_now(self) -> bool:
+        return self.in_schedule() and not self.presence.away
+
+    def in_schedule(self) -> bool:
         from datetime import datetime
         return is_active(self.config.schedule.active_periods, datetime.now())
+
+    def watch_presence(self) -> None:
+        """Own thread: a router that does not answer takes seconds."""
+        while self.running:
+            try:
+                self.presence.update(self.config.presence, time.monotonic())
+            except Exception:
+                log.exception("Presence check failed")
+                self.presence.away = False
+            time.sleep(30)
 
     # ------------------------------------------------------------------
     # Main loop
@@ -669,6 +709,8 @@ class DisplayService:
         last_advance = 0.0
         last_cmd_poll = 0.0
         force_render = True
+
+        threading.Thread(target=self.watch_presence, daemon=True).start()
 
         if not self._windowed and os.path.exists(_CEC_DEV):
             threading.Thread(target=self.watch_off_button, daemon=True).start()
@@ -718,8 +760,10 @@ class DisplayService:
             # Outside active hours → turn screen off, poll events so window stays responsive
             if not self.is_active_now():
                 if self.screen_is_on is not False:
-                    log.info("Outside active hours — screen off")
-                    self.screen_off()
+                    away = self.in_schedule()   # inactive only because nobody is at home
+                    log.info("Nobody at home — screen off" if away else "Outside active hours — screen off")
+                    self.screen_off(only_if_showing=away)
+                    self.off_for_absence = away
                     self.screen_is_on = False
                 # Sleep in short bursts to keep event loop alive
                 for _ in range(50):  # ~5 s, so the TV comes on close to the scheduled time
@@ -730,6 +774,8 @@ class DisplayService:
                         elif event.type == self.pg.KEYDOWN:
                             if event.key in (self.pg.K_ESCAPE, self.pg.K_q):
                                 self.running = False
+                    if not self.in_schedule():
+                        self.off_for_absence = False   # the next period starts as usual
                     if not self.running or _CMD_FILE.exists():   # e.g. a new schedule from the web UI
                         break
                 continue
@@ -739,7 +785,10 @@ class DisplayService:
             # Entering active hours — turn screen back on
             if not self.screen_is_on:
                 log.info("Entering active hours — screen on")
-                self.screen_on()
+                # Back home to a TV that is in use: do not take it over
+                if not (self.off_for_absence and not self._windowed and _tv_power() == "on"):
+                    self.screen_on()
+                self.off_for_absence = False
                 self.screen_is_on = True
                 force_render = True
                 last_advance = 0.0
