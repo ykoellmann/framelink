@@ -58,9 +58,9 @@ def _download_photo(guid: str, url: str) -> bool:
                     fh.write(chunk)
         try:
             if trim_black_bars(dest):
-                log.info("Cut black bars off %s", guid)
+                log.info("Turned or cut %s", guid)
         except Exception:   # the photo is fine as it is
-            log.warning("Could not check %s for black bars", guid, exc_info=True)
+            log.warning("Could not turn or cut %s", guid, exc_info=True)
         return True
     except Exception:
         log.exception("Download failed for guid=%s", guid)

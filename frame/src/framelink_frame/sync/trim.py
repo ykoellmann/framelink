@@ -1,11 +1,11 @@
-"""Cut black bars that are part of a photo itself (screenshots, letterboxed videos, scans)."""
+"""Turn a downloaded photo upright and cut black bars that are part of it (screenshots, letterboxing, scans)."""
 from __future__ import annotations
 
 import math
 import os
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 _BLACK = 12        # up to this brightness a pixel counts as black
 _NOISE = 0.01      # a row or column with a smaller share of lighter pixels still is a bar
@@ -55,18 +55,23 @@ def content_box(im: Image.Image) -> tuple[float, float, float, float] | None:
 
 
 def trim_black_bars(path: Path) -> bool:
-    """Cut the black bars off a cached JPEG in place. True if the file was changed."""
+    """Apply the EXIF rotation and cut the black bars off a cached JPEG in place. True if the file was changed.
+    The display ignores EXIF, so the pixels themselves have to be upright."""
     with Image.open(path) as im:
         if im.format != "JPEG":
             return False
+        turned = im.getexif().get(0x0112, 1) != 1
         im.draft("L", (_SCAN * 2, _SCAN * 2))   # decode small: only the bars are searched for here
-        box = content_box(im)
-    if box is None:
+        box = content_box(ImageOps.exif_transpose(im))
+    if box is None and not turned:
         return False
     with Image.open(path) as full:
-        w, h = full.size
-        cut = full.crop((round(box[0] * w), round(box[1] * h), round(box[2] * w), round(box[3] * h)))
+        icc = full.info.get("icc_profile")
+        cut = ImageOps.exif_transpose(full)
+        if box:
+            w, h = cut.size
+            cut = cut.crop((round(box[0] * w), round(box[1] * h), round(box[2] * w), round(box[3] * h)))
         tmp = path.with_suffix(".tmp")
-        cut.save(tmp, "JPEG", quality=92, icc_profile=full.info.get("icc_profile"))
+        cut.save(tmp, "JPEG", quality=92, icc_profile=icc)
     os.replace(tmp, path)
     return True

@@ -74,3 +74,17 @@ def test_a_big_screenshot_bar_is_cut_when_the_photo_keeps_a_third(tmp_path):
     p = _photo(tmp_path / "a.jpg", size=(400, 800), bars=(0, 270, 0, 270))
     assert trim.trim_black_bars(p) is True
     assert abs(_size(p)[1] - 260) <= 12
+
+
+@pytest.mark.parametrize("bars", [(0, 0, 0, 0), (0, 80, 0, 80)])
+def test_a_photo_with_exif_rotation_is_saved_upright(tmp_path, bars):
+    p = _photo(tmp_path / "a.jpg", bars=bars)   # stored 800x600, to be shown turned by 90 degrees
+    with Image.open(p) as im:
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        im.save(p, "JPEG", quality=95, exif=exif)
+    assert trim.trim_black_bars(p) is True
+    w, h = _size(p)
+    assert h > w
+    with Image.open(p) as im:
+        assert im.getexif().get(0x0112, 1) == 1
