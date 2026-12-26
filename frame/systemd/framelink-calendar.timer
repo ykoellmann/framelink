@@ -4,7 +4,7 @@ Requires=framelink-calendar.service
 
 [Timer]
 OnBootSec=45s
-OnUnitActiveSec=30min
+OnUnitActiveSec=5min
 
 [Install]
 WantedBy=timers.target
