@@ -12,5 +12,5 @@ StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=framelink-sync
 
-# Give it up to 15 minutes: a new album can bring a hundred photos to download at once
-TimeoutStartSec=900
+# A large album can mean hundreds of downloads; a sync killed early saves no queue
+TimeoutStartSec=3600
