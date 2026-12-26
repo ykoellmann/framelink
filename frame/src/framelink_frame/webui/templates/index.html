@@ -440,6 +440,17 @@ select:focus, input:focus { outline: none; border-color: var(--accent); backgrou
     <div class="card">
       <div class="card-body tight" id="albumList"><div style="color:var(--text-3);padding:12px 0">Wird geladen…</div></div>
     </div>
+
+    <div class="section-label">Album hinzufügen</div>
+    <div class="card">
+      <div class="card-body">
+        <div class="field">
+          <label for="albumNewUrl">Öffentlicher iCloud-Link</label>
+          <input type="url" id="albumNewUrl" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
+        <button class="btn btn-primary btn-block" id="albumAddBtn" onclick="addAlbum()">Hinzufügen</button>
+      </div>
+    </div>
   </section>
 
   <!-- Bildwechsel ───────────────────────────────────────────────────────── -->
@@ -913,6 +924,11 @@ const EN = {
  "Sync gestartet": "Sync started",
  "Fehler: {e}": "Error: {e}",
  "Keine Alben registriert": "No albums registered",
+ "Album hinzufügen": "Add album",
+ "Öffentlicher iCloud-Link": "Public iCloud link",
+ "Link eingeben": "Enter a link",
+ "Link fehlt": "Link missing",
+ "Album hinzugefügt, die Fotos erscheinen nach dem Sync": "Album added, photos appear after the sync",
  "{o} · {n} Fotos": "{o} · {n} photos",
  "Anteil": "Share",
  "automatisch": "automatic",
@@ -1190,6 +1206,21 @@ async function loadAlbums() {
 }
 
 let _peopleShare = null;
+
+async function addAlbum() {
+  const input = document.getElementById("albumNewUrl");
+  const url = input.value.trim();
+  if (!url) { toast(t("Link eingeben")); return; }
+  const btn = document.getElementById("albumAddBtn");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/albums", { method: "POST", body: JSON.stringify({ url }) });
+    if (r.error) { toast(t("Fehler: {e}", { e: te(r.error) }), 6000); return; }
+    input.value = "";
+    await api("/api/sync", { method: "POST" });   // the list shows an album once its photos are here
+    toast(t("Album hinzugefügt, die Fotos erscheinen nach dem Sync"), 4000);
+  } finally { btn.disabled = false; }
+}
 function peopleCard() {
   return `<div class="album-row" style="flex-wrap:wrap">
     <div style="flex:1;min-width:0">

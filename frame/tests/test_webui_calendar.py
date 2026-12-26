@@ -1,3 +1,4 @@
+import json
 import threading
 
 import httpx
@@ -108,3 +109,15 @@ def test_reload_calendar_is_an_allowed_remote_command(client):
 
 def test_show_is_an_allowed_remote_command(client):
     assert client.post("/api/remote/show").get_json()["ok"]
+
+
+@respx.mock
+def test_add_album_passes_link_and_registry_error_through(client):
+    route = respx.post(f"{REG}/api/albums").respond(201, json={"id": "a1"})
+    r = client.post("/api/albums", json={"url": " https://www.icloud.com/sharedalbum/#B0x ", "evil": 1})
+    assert r.status_code == 201
+    assert json.loads(route.calls.last.request.content) == {"url": "https://www.icloud.com/sharedalbum/#B0x"}
+    assert client.post("/api/albums", json={"url": ""}).status_code == 400
+    respx.post(f"{REG}/api/albums").respond(409, json={"detail": "Album is already registered."})
+    r = client.post("/api/albums", json={"url": "x"})
+    assert (r.status_code, r.get_json()["error"]) == (502, "Album is already registered.")

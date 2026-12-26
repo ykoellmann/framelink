@@ -77,7 +77,7 @@ HDMI TV / monitor
 
 ## How it works
 
-Family members create iCloud Shared Albums, enable the **Public Website** option (no Apple ID required to view), and share the link via a one-tap iOS Shortcut. The registry stores album tokens; the frame Pi fetches photo metadata directly from iCloud, downloads only the photos it needs for the current rotation window, and displays them with fade transitions and a metadata overlay.
+Family members create iCloud Shared Albums, enable the **Public Website** option (no Apple ID required to view), and share the link via a one-tap iOS Shortcut, or paste it into the frame's web UI under Albums. The registry stores album tokens; the frame Pi fetches photo metadata directly from iCloud, downloads only the photos it needs for the current rotation window, and displays them with fade transitions and a metadata overlay.
 
 Key design choices:
 - **No Apple credentials on the Pi** — uses public iCloud shared album URLs only

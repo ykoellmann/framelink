@@ -170,6 +170,20 @@ def api_albums():
     return jsonify(list(by_token.values()))
 
 
+@app.route("/api/albums", methods=["POST"])
+def api_album_add():
+    body = request.get_json(force=True, silent=True)
+    url = str(body.get("url") or "").strip() if isinstance(body, dict) else ""
+    if not url:
+        return jsonify({"error": "Link fehlt"}), 400
+    try:
+        # The registry asks iCloud before it answers, which takes longer than the default
+        resp = _registry_call(_current_config(), "POST", "/api/albums", json={"url": url}, timeout=30)
+    except httpx.HTTPError as e:
+        return _upstream_error(e)
+    return jsonify(resp.json()), 201
+
+
 # ─── API: Config — Overlay ────────────────────────────────────────────────────
 
 @app.route("/api/config/overlay", methods=["GET", "POST"])
@@ -291,7 +305,7 @@ def _registry_call(cfg: Config, method: str, path: str, **kw) -> httpx.Response:
     """Call the registry with the frame's key (never returned to the browser); raises httpx.HTTPError."""
     resp = httpx.request(
         method, f"{cfg.registry.url.rstrip('/')}{path}",
-        headers={"X-API-Key": cfg.registry.api_key}, timeout=5, **kw,
+        headers={"X-API-Key": cfg.registry.api_key}, **{"timeout": 5, **kw},
     )
     resp.raise_for_status()
     return resp
